@@ -1,0 +1,84 @@
+name: Sync v1.0.0 assets from Gitee
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/sync-gitee-assets.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository == 'doubao30/zero-player'
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: v1.0.0
+      GITEE_BASE: https://gitee.com/zeroapp/zero-player
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download complete source snapshot from Gitee Release
+        run: |
+          set -euo pipefail
+          ok=0
+          for attempt in 1 2 3 4; do
+            if curl -fL --retry 3 --connect-timeout 20 -o /tmp/zp-src.zip \
+              "$GITEE_BASE/releases/download/${RELEASE_TAG}/ZeroPlayer_v1.0.0_Source.zip"; then
+              ok=1; break
+            fi
+            sleep 5
+          done
+          test "$ok" = 1
+          rm -rf /tmp/zp-src && mkdir -p /tmp/zp-src
+          unzip -q /tmp/zp-src.zip -d /tmp/zp-src
+          test -f /tmp/zp-src/main.py
+          ls -la /tmp/zp-src | head
+
+      - name: Sync full repository files
+        run: |
+          set -euo pipefail
+          rsync -a --exclude '.github' --exclude '.git' /tmp/zp-src/ ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync complete v1.0.0 source, assets and screenshots from Gitee"
+            git push origin HEAD
+          fi
+
+      - name: Download release assets from Gitee
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          base="$GITEE_BASE/releases/download/${RELEASE_TAG}"
+          for f in ZeroPlayer_v1.0.0_Setup.exe ZeroPlayer_v1.0.0_Source.zip latest.json; do
+            ok=0
+            for attempt in 1 2 3 4; do
+              if curl -fL --retry 3 --connect-timeout 20 -o "release-assets/$f" "$base/$f"; then
+                ok=1; break
+              fi
+              sleep 5
+            done
+            test "$ok" = 1
+          done
+          ls -lh release-assets
+          echo "6730560fd636d42e3f576b7b1505491b8f93d374f3f56b018678f7dc25870e42  release-assets/ZeroPlayer_v1.0.0_Setup.exe" | sha256sum -c -
+
+      - name: Create or update GitHub Release v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES="docs/RELEASE_NOTES_v1.0.0.md"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "Zero Player v1.0.0" --notes-file "$NOTES"
+          else
+            gh release create "$RELEASE_TAG" --title "Zero Player v1.0.0" --notes-file "$NOTES" --target "$(git rev-parse HEAD)"
+          fi
+          gh release upload "$RELEASE_TAG" \
+            release-assets/ZeroPlayer_v1.0.0_Setup.exe \
+            release-assets/ZeroPlayer_v1.0.0_Source.zip \
+            release-assets/latest.json --clobber

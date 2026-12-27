@@ -1,0 +1,11 @@
+# 构建产物与本地缓存
+.build/
+build/
+dist/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.tmp-tool-results/
+# 大型第三方二进制（安装包已内置，源码仓库不提交；见 THIRD_PARTY_NOTICES.md）
+vendor/

@@ -3,7 +3,7 @@
 APP_NAME = "Zero Player"
 APP_TITLE = "Zero Player 播放器"
 APP_SLUG = "zero-player"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 APP_BUILD = "2027.01.01"
 APP_ID = "ZeroPlayer"
 APP_AUTHOR = "zeroapp"

@@ -1,27 +1,47 @@
-"""支持的音视频格式清单与分类。"""
+"""支持的音视频格式清单与分类。
+
+清单参考 PotPlayer 常见关联格式，并结合内置 libmpv / FFmpeg 实际可解封装、可解码的
+容器与扩展名整理；未列出的扩展名仍可通过「所有文件」打开，由 libmpv 自动探测。
+"""
 from __future__ import annotations
 
 from pathlib import PurePath
 
-# mpv / FFmpeg 能解封装与解码的常见容器与扩展名。
-# 引擎并不局限于下表：未列出的扩展名也会在打开时通过媒体探测自动判断类型。
+# 音频格式：PotPlayer 常见音频类型 + FFmpeg 可解码的音频容器/流。
 AUDIO_EXTENSIONS: list[str] = [
-    "mp3", "flac", "wav", "m4a", "aac", "ogg", "oga", "opus", "wma", "aiff",
-    "aif", "aifc", "ape", "mka", "mp2", "mp1", "mpa", "ac3", "eac3", "dts",
-    "dtshd", "truehd", "mlp", "amr", "awb", "mpc", "mpp", "mp+", "wv", "tak",
-    "tta", "dsf", "dff", "m4b", "m4r", "m2a", "ra", "ram", "au", "snd", "caf",
-    "3ga", "mmf", "ay", "g722", "g726", "g729", "adts", "loas", "latm", "spx",
-    "voc", "shn", "ac4", "aa", "aax", "alac", "adm", "cda",
+    # 常见有损 / 无损音频
+    "mp3", "flac", "wav", "wave", "m4a", "aac", "ogg", "oga", "opus", "wma",
+    "aiff", "aif", "aifc", "ape", "wv", "tak", "tta", "mpc", "mpp", "mp+",
+    "dsf", "dff", "alac", "w64", "caf", "au", "snd", "mmf", "3ga", "m4b",
+    "m4r", "m4p", "mka", "oma", "aa", "aax", "adm", "ra", "ram",
+    # MPEG / AC-3 / DTS / 广播与语音
+    "mp1", "mp2", "mpa", "m1a", "m2a", "ac3", "eac3", "ac4", "dts", "dtshd",
+    "dtsma", "truehd", "mlp", "adts", "loas", "latm", "spx", "amr", "awb",
+    "g722", "g723", "g726", "g729", "gsm", "sbc", "adx", "apl", "dss", "dvb",
+    "nist", "voc", "shn", "ay", "cda", "qcp",
 ]
 
+# 视频格式：PotPlayer 常见视频类型 + FFmpeg 可解封装的视频容器/裸流。
 VIDEO_EXTENSIONS: list[str] = [
-    "mp4", "mkv", "mov", "avi", "wmv", "flv", "f4v", "webm", "m4v", "mpg",
-    "mpeg", "mpe", "mpv", "m2v", "ts", "m2ts", "mts", "m2t", "tsv", "tsa",
-    "vob", "3gp", "3g2", "ogv", "rm", "rmvb", "asf", "divx", "xvid", "mxf",
-    "dv", "wtv", "tp", "trp", "dat", "hevc", "h264", "h265", "av1", "ivf",
-    "y4m", "yuv", "amv", "m2p", "pva", "nsv", "roq", "cine", "dvr-ms", "evo",
-    "mod", "tod", "vro", "vmd", "smk", "bik", "bk2", "vp6", "vp7", "vp8", "vp9",
+    # 主流封装
+    "mp4", "mkv", "mov", "qt", "avi", "wmv", "wm", "asf", "flv", "f4v",
+    "webm", "m4v", "mpg", "mpeg", "mpe", "mpv", "m2v", "m1v", "mp4v", "mpgv",
+    # 传输流 / 节目流 / 光盘与录像
+    "ts", "m2ts", "mts", "m2t", "m2p", "tp", "trp", "tsv", "tsa", "vob",
+    "ifo", "vro", "evo", "wtv", "dvr-ms", "mod", "tod", "dat",
+    # 移动 / 网络 / 电视与专业封装
+    "3gp", "3g2", "3gpp", "3gp2", "ogv", "ogm", "rm", "rmvb", "divx", "xvid",
+    "mxf", "dv", "nut", "nsv", "nuv", "gxf", "ismv", "rec", "pva", "svi",
+    # 其他容器与动画视频
+    "amv", "bik", "bk2", "roq", "cine", "smk", "vmd", "thp", "dpg", "swf",
+    "flc", "fli", "flic", "ivf", "y4m", "yuv",
+    # 裸视频流与常见编码
+    "h264", "h265", "hevc", "av1", "vc1", "vp6", "vp7", "vp8", "vp9",
 ]
+
+# 去重并保持顺序
+AUDIO_EXTENSIONS = list(dict.fromkeys(AUDIO_EXTENSIONS))
+VIDEO_EXTENSIONS = list(dict.fromkeys(VIDEO_EXTENSIONS))
 
 AUDIO_SET = set(AUDIO_EXTENSIONS)
 VIDEO_SET = set(VIDEO_EXTENSIONS)

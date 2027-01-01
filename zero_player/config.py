@@ -19,7 +19,6 @@ def _default_vo() -> str:
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     # 常规
-    "auto_hide_controls": True,      # 播放时控制栏自动隐藏（视频/音频默认开启）
     "resume_playback": True,         # 仅视频：继续上次播放位置（音频不记录进度）
     "remember_recent": True,         # 记录最近打开
     "check_updates_on_start": True,  # 启动时检查更新
@@ -65,7 +64,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "sub_track": "auto",
 }
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class AppData:
@@ -107,6 +106,9 @@ class AppData:
             if not isinstance(merged.get("associations"), list):
                 merged["associations"] = all_extensions()
             merged["associations"] = [e for e in merged["associations"] if isinstance(e, str)]
+            # v1.3.0：文件关联扩展名大幅扩充，旧版数据自动合并为完整格式清单
+            if int(raw.get("schema", 1) or 1) < 2:
+                merged["associations"] = all_extensions()
             self.settings = merged
         self.recent_audio = raw.get("recent_audio") or [] if isinstance(raw, dict) else []
         self.recent_video = raw.get("recent_video") or [] if isinstance(raw, dict) else []

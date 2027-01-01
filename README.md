@@ -8,67 +8,58 @@
 
 <br clear="all">
 
-- 最新版本：**v1.2.0**（2027-01-01）
-- 安装包：`ZeroPlayer_v1.2.0_Setup.exe`
+- 最新版本：**v1.3.0**（2027-01-01）
+- 安装包：`ZeroPlayer_v1.3.0_Setup.exe`
 - 仓库地址：Gitee <https://gitee.com/zeroapp/zero-player> · GitHub <https://github.com/doubao30/zero-player>
 - 联系邮箱：z18126222832@iCloud.com
 
 ## 下载与安装
 
-前往 Release 页面下载 `ZeroPlayer_v1.2.0_Setup.exe`：
+前往 Release 页面下载 `ZeroPlayer_v1.3.0_Setup.exe`：
 
-- Gitee：<https://gitee.com/zeroapp/zero-player/releases/download/v1.2.0/ZeroPlayer_v1.2.0_Setup.exe>
-- GitHub：<https://github.com/doubao30/zero-player/releases/download/v1.2.0/ZeroPlayer_v1.2.0_Setup.exe>
+- Gitee：<https://gitee.com/zeroapp/zero-player/releases/download/v1.3.0/ZeroPlayer_v1.3.0_Setup.exe>
+- GitHub：<https://github.com/doubao30/zero-player/releases/download/v1.3.0/ZeroPlayer_v1.3.0_Setup.exe>
 
-双击安装包，按向导完成安装；从旧版本升级时直接覆盖安装即可，个人媒体库、播放记录与设置会保留。默认安装到 `C:\Program Files\Zero Player`，创建桌面与开始菜单快捷方式。仅支持 Windows 10 / 11 64 位，不提供便携版或其他系统版本。安装包暂未进行商业代码签名，SmartScreen 提示时请选择“更多信息 → 仍要运行”。
+双击安装包，按向导完成安装；从旧版本升级时直接覆盖安装即可，个人媒体库、播放记录与设置会保留（文件关联列表会自动合并为完整格式清单）。默认安装到 `C:\Program Files\Zero Player`，创建桌面与开始菜单快捷方式。仅支持 Windows 10 / 11 64 位，不提供便携版或其他系统版本。安装包暂未进行商业代码签名，SmartScreen 提示时请选择“更多信息 → 仍要运行”。
 
-> v1.2.0 更新：新增音量按钮与紧凑音量滑块、QQ 音乐风格播放模式图标、逐字 karaoke 歌词与无封面无歌词居中布局；音频与画面快捷设置重新合并分区；接入 Windows 任务栏缩略图控制、任务栏播放进度，以及 Windows 10 音量弹窗 / Windows 11 快捷设置（Win+A）的 SMTC 媒体信息与封面。
+> v1.3.0 更新：音频与视频统一强制自动隐藏底部控制栏并移除设置中的开关（播放与暂停都会自动隐藏，鼠标移动或点击屏幕立即显示）；支持的音视频格式从 120 种扩充到 157 种（74 种音频 + 83 种视频），参考 PotPlayer 常见关联格式；音频歌词改为逐行平滑放大与高亮（不再逐字跳动），当前句以封面同色系放大显示，切行滚动更顺滑、过渡更柔和。
 
 ## 界面预览
 
 所有截图均由实际运行的 Zero Player 在 Windows 环境截取，完整合集见 [`docs/screenshots/`](docs/screenshots/)。
 
-### Windows 真机实测（v1.2.0）
+### Windows 真机实测（v1.3.0）
 
-以下为 v1.2.0 在 Windows 上实际运行的新版界面（浅色主题展示）：
+以下为 v1.3.0 在 Windows 10 上实际运行的界面（浅色主题展示）：
 
-| 主界面（顶栏齿轮设置） | 音频播放（音频按钮、音量 / 播放模式控件） |
+| 音频控制栏自动隐藏（播放中，鼠标静止） | 移动鼠标后控制栏半透明显示 |
 | --- | --- |
-| ![主界面](docs/screenshots/windows_v1.2.0/01_home_v1.2.0.png) | ![音频播放](docs/screenshots/windows_v1.2.0/02_audio_controls_v1.2.0.png) |
+| ![音频控制栏自动隐藏](docs/screenshots/windows_v1.3.0/02_audio_controls_auto_hidden.jpg) | ![音频控制栏显示](docs/screenshots/windows_v1.3.0/03_audio_controls_visible.jpg) |
 
-| 逐字歌词（封面同色系高亮） | 音量按钮与紧凑滑块弹窗 |
+| 暂停时短暂显示控制栏 | 歌词切行过渡（整行平滑放大 / 上一行缩小） |
 | --- | --- |
-| ![逐字歌词](docs/screenshots/windows_v1.2.0/03_audio_karaoke_lyrics.png) | ![音量弹窗](docs/screenshots/windows_v1.2.0/04_volume_popup.png) |
+| ![暂停时控制栏](docs/screenshots/windows_v1.3.0/04_audio_paused_controls.jpg) | ![歌词过渡](docs/screenshots/windows_v1.3.0/06_audio_lyrics_transition.jpg) |
 
-| 音频快捷设置（音频 / 调节 / 均衡器合一） | 播放模式紧凑小窗（QQ 音乐风格图标） |
+| 当前歌词句放大并高亮（封面同色系） | 歌词整页效果 |
 | --- | --- |
-| ![音频快捷设置](docs/screenshots/windows_v1.2.0/05_audio_popup_combined.png) | ![播放模式](docs/screenshots/windows_v1.2.0/06_play_mode_popup.png) |
+| ![歌词当前句放大](docs/screenshots/windows_v1.3.0/07_audio_lyrics_line_active.jpg) | ![歌词整页](docs/screenshots/windows_v1.3.0/08_audio_lyrics_full_page.jpg) |
 
-| 无封面无歌词：封面与信息居中 | 无封面有歌词：默认封面 + 右侧歌词 |
+| 设置 · 通用（已移除自动隐藏开关） | 设置 · 文件关联（157 个格式） |
 | --- | --- |
-| ![无封面无歌词居中](docs/screenshots/windows_v1.2.0/07_audio_no_cover_no_lyrics_centered.png) | ![无封面有歌词](docs/screenshots/windows_v1.2.0/08_audio_no_cover_with_lyrics.png) |
+| ![设置通用](docs/screenshots/windows_v1.3.0/09_settings_general_no_autohide_switch.jpg) | ![设置文件关联](docs/screenshots/windows_v1.3.0/10_settings_associations_157_formats.jpg) |
 
-| 视频控制栏（音量、快退15、模式、快进30） | 视频快捷设置 · 画面（含重置画面设置） |
+| 视频控制栏自动隐藏 | 视频控制栏显示（半透明底 + 白色按钮） |
 | --- | --- |
-| ![视频控制栏](docs/screenshots/windows_v1.2.0/09_video_controls_v1.2.0.png) | ![画面设置](docs/screenshots/windows_v1.2.0/11_video_popup_video.png) |
+| ![视频自动隐藏](docs/screenshots/windows_v1.3.0/12_video_controls_auto_hidden.jpg) | ![视频控制栏显示](docs/screenshots/windows_v1.3.0/13_video_controls_visible.jpg) |
 
-| 视频快捷设置 · 音频（无音量滑块，均衡器默认开启） | 视频快捷设置 · 字幕（含重置字幕设置） |
+| 主界面 | 设置 · 关于与更新（v1.3.0） |
 | --- | --- |
-| ![音频设置](docs/screenshots/windows_v1.2.0/10_video_popup_audio.png) | ![字幕设置](docs/screenshots/windows_v1.2.0/12_video_popup_subtitle.png) |
+| ![主界面](docs/screenshots/windows_v1.3.0/01_home_v1.3.0.jpg) | ![关于与更新](docs/screenshots/windows_v1.3.0/11_settings_about_v1.3.0.jpg) |
 
-| 设置中心 · 通用与播放模式 | 设置中心 · 均衡器（默认开启） |
-| --- | --- |
-| ![设置通用](docs/screenshots/windows_v1.2.0/13_settings_general.png) | ![设置均衡器](docs/screenshots/windows_v1.2.0/14_settings_equalizer.png) |
+### 历史版本截图
 
-| 设置中心 · 视频调节 | 设置中心 · 字幕重置与初始化 |
-| --- | --- |
-| ![设置视频调节](docs/screenshots/windows_v1.2.0/17_settings_video.png) | ![设置字幕重置](docs/screenshots/windows_v1.2.0/18_settings_subtitle_reset.png) |
-
-### 历史版本截图（v1.1.0 / v1.0.1）
-
-历史界面保留在 [`docs/screenshots/windows_v1.1.0/`](docs/screenshots/windows_v1.1.0/) 与 [`docs/screenshots/windows_v1.0.1/`](docs/screenshots/windows_v1.0.1/)；旧版自动化截图仍在 `docs/screenshots/` 根目录。
-
-> 历史更新弹窗截图使用模拟的 v1.2.0 发布数据展示“发现新版本 / 下载中 / 失败重试”界面状态；当前版本实际发布信息以 Release 页面为准。
+- v1.2.0：音量按钮与滑块、QQ 音乐风格播放模式、逐字歌词、分栏快捷设置、Windows 任务栏 / SMTC 集成，见 [`docs/screenshots/windows_v1.2.0/`](docs/screenshots/windows_v1.2.0/)，对应说明保留在 [`docs/RELEASE_NOTES_v1.2.0.md`](docs/RELEASE_NOTES_v1.2.0.md)。
+- v1.1.0 / v1.0.1：见 [`docs/screenshots/windows_v1.1.0/`](docs/screenshots/windows_v1.1.0/) 与 [`docs/screenshots/windows_v1.0.1/`](docs/screenshots/windows_v1.0.1/)。
 
 ## 功能特性
 
@@ -80,21 +71,22 @@
 - 播放页顶栏在「打开文件」右侧提供「返回主页」按钮；音频页不显示返回箭头和重复的顶部歌名 / 规格信息条。
 - 默认简约界面并跟随系统浅色 / 深色模式；音频页背景根据当前封面 / 专辑主色生成同色系渐变与柔光。
 
-### 音频播放与逐字歌词
+### 音频播放与歌词
 
 - 自动读取 ID3 / FLAC / MP4 / OGG 等音频标签（歌名、歌手、专辑、年份、风格、曲目、采样率、位深、格式）及内嵌封面；无标签时仅用文件名，无封面时显示默认正方形。
-- 左侧正方形封面 + 信息（第一行歌名、第二行歌手、第三行专辑，其后年份等其他信息）；右侧竖向滚动歌词。歌词标题后不再显示“LRC 同步”标记。
-- 自动搜索同目录同名 `.lrc`，支持单语与同时间戳双语歌词；解析增强型 LRC 的逐字 `<mm:ss.xx>` 时间标签，普通 LRC 自动按行时长合成逐字节奏。
-- 歌词像 QQ 音乐一样**逐字变色**：当前字到时间后点亮为封面背景同色系高亮色并轻微上浮回落；当前行翻译同步高亮；滚动使用 620ms OutQuart 平滑缓动，刷新率约 60fps。
-- 布局规则：有歌词时左侧封面 / 信息、右侧歌词（无封面时左侧显示默认封面）；**无封面且无歌词时封面与歌曲信息整体居中显示**。
+- 左侧正方形封面 + 信息（第一行歌名、第二行歌手、第三行专辑，其后年份等其他信息）；右侧竖向滚动歌词。
+- 自动搜索同目录同名 `.lrc`，支持单语与同时间戳双语歌词；增强型 LRC 的逐字时间标签会被正常解析为纯文本，不再逐字跳动。
+- **逐行平滑放大**：整行到达时间点后由 17px 平滑放大到 27px 并以封面背景同色系高亮，约 0.42 秒缓出过渡；上一行同时平滑缩小淡出，切行滚动使用 760ms InOutCubic 缓动；翻译行同步放大并高亮。
 - 音频不记录播放进度，每次打开从头播放。
+- 布局规则：有歌词时左侧封面 / 信息、右侧歌词（无封面时左侧显示默认封面）；**无封面且无歌词时封面与歌曲信息整体居中显示**。
 
 ### 视频播放与控制栏
 
 - 自动搜索同目录同名外挂字幕（`.srt / .ass / .ssa / .vtt / .sup / .sub`），也支持内嵌字幕与手动加载；控制栏最左侧“字幕”方框按钮可切换 / 关闭。
 - 自动记录播放进度：下次打开从上次位置继续并提示“已从 mm:ss 继续播放”；播放结束后按当前播放模式处理。
-- 控制栏默认自动隐藏（半透明深色底 + 白色按钮）：鼠标移动或点击屏幕重新显示；单击切换播放 / 暂停，双击切换全屏，右键打开菜单。
-- 控制栏布局：左侧「音量」「快退 15 秒」，中间「上一集 / 播放暂停 / 下一集」，右侧「播放模式」「快进 30 秒」；右边区域另有“画面”“倍速”“选集”与设置。
+- **底部控制栏强制自动隐藏**：音频与视频统一生效，播放与暂停状态都会在鼠标静止约 2.8 秒后淡出，不提供关闭开关；移动鼠标或点击屏幕立即显示，鼠标停在控制栏上时保持显示。全屏同样自动隐藏。
+- 鼠标交互：单击切换播放 / 暂停，双击切换全屏，右键打开菜单；控制栏为半透明深色底，仅按钮与文字为白色。
+- 控制栏布局：左侧「音量」「快退 15 秒」，中间「上一集 / 播放暂停 / 下一集」，右侧「播放模式」「快进 30 秒」；右边区域另有“音频 / 画面”“倍速”“选集”与设置。
 - **音量按钮（触屏适配）**：点击一次静音并在按钮上方弹出紧凑音量滑块（230×52），拖动滑块可实时调节音量并自动解除静音；再次点击音量按钮取消静音。
 - **四种播放模式**：随机播放（交叉双箭头）、单曲循环（带 1 的循环箭头）、顺序播放（列表箭头）、列表循环（循环箭头）；点击控制栏图标弹出 222×64 的紧凑小窗，只显示四个图标，刚好框住内容，不遮挡画面。
 - 倍速 0.5×–8.0× 连续无级调节；倍速弹窗精简为 400×288。
@@ -126,17 +118,20 @@
 
 ### 全格式与高画质
 
-- 120 种扩展名（59 种音频 + 61 种视频），由 libmpv / FFmpeg 统一解封装与解码：MP3、FLAC、WAV、AAC、M4A、OGG、Opus、APE、WAVPack、DSF/DFF、MKV、MP4、MOV、AVI、WMV、FLV、WebM、TS、M2TS、RMVB 等。
+- **157 种扩展名（74 种音频 + 83 种视频）**，参考 PotPlayer 常见关联格式并结合内置 libmpv / FFmpeg 的解封装、解码能力整理：
+  - 音频：MP3、FLAC、WAV、Wave64、AAC、M4A / M4B / M4P、OGG、OGA、Opus、APE、WavPack、TTA、TAK、DSF / DFF、AC-3、E-AC-3、DTS / DTS-HD、TrueHD、MKA、CAF、AU、ADTS、M4A 等；
+  - 视频：MP4、MKV、MOV、AVI、WMV、ASF、FLV、F4V、WebM、MPG / MPEG、VOB、TS / M2TS / MTS / M2T、3GP / 3G2、OGV / OGM、RM / RMVB、MXF、DV、NUT、WTV、DVR-MS、Y4M、IVF、H.264 / H.265(HEVC) / AV1 / VP9 裸流等。
 - 支持 H.264、H.265 / HEVC（含 10bit）、AV1、VP9、MPEG-2/4、VC-1 等编码高码率文件。
 - 按原始分辨率解码显示，不做额外压缩；实测 3840×2160 @ 120fps H.264 与 3840×2160 @ 30fps HEVC 10bit HDR10（PQ / HLG）播放与色调映射。
 - 支持杜比视界（Dolby Vision）检测与色调映射开关；最终 HDR 观感取决于显卡、驱动与显示设备，默认映射到 SDR 显示。
+- 少数依赖 PotPlayer 私有解码器或商业授权解码器的格式变体（例如部分 RealAudio 变体、部分 DTS-HD 扩展或加密封装）不在 FFmpeg 开源解码范围内，能否播放取决于内置 FFmpeg 是否包含对应解码器；遇到不支持的编码时播放器会给出打开失败提示，不会崩溃。
 - 硬件解码由 libmpv 配置，可按文件或全局在设置与快捷面板切换。
 
 ### 设置中心
 
 七个页面：**通用 / 均衡器 / 字幕 / 音频调节 / 视频调节 / 字幕重置 / 关于与更新**。
 
-- **通用**：非全屏时播放中自动隐藏控制栏（默认开启）；视频续播（仅视频）；记录最近打开的音视频；截图包含字幕、截图目录（默认 `图片\Zero Player`）；四种播放模式选择；文件关联支持“全选 / 全部选 / 全部取消 / 全选音频 / 全选视频”和逐格式勾选（音频 59 种、视频 61 种），以当前用户 `HKCU` 方式写入“打开方式”，不抢占其他播放器默认地位。
+- **通用**：视频续播（仅视频）；记录最近打开的音视频；截图包含字幕、截图目录（默认 `图片\Zero Player`）；四种播放模式选择；文件关联支持“全选 / 全部选 / 全部取消 / 全选音频 / 全选视频”和逐格式勾选（**音频 74 种、视频 83 种，共 157 种**），以当前用户 `HKCU` 方式写入“打开方式”，不抢占其他播放器默认地位。底部控制栏自动隐藏已改为固定行为，不再提供开关。
 - **均衡器**：独立五段均衡器页面，默认开启，无启用开关；60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz 五段增益与恢复默认。
 - **字幕**：自动加载、字号、延迟、底部边距、描边、字体、颜色与描边颜色等全局默认值。
 - **音频调节**：输出设备、单声道合并、音量均衡、音频延迟、默认倍速等全局默认值；当前音量统一由播放页音量按钮 / 滑块调节并自动保存。
@@ -189,7 +184,7 @@ makensis packaging\installer.nsi
 ```
 
 - PyInstaller 生成 `dist\ZeroPlayer\`（onedir，入口 `main.py`，内置 `assets/`、`mpv\libmpv-2.dll` 与 WinRT 媒体组件）。
-- NSIS 生成 `dist\ZeroPlayer_v1.2.0_Setup.exe`；脚本支持静默安装 `/S` 与自动更新模式 `/S /UPDATE=1`。
+- NSIS 生成 `dist\ZeroPlayer_v1.3.0_Setup.exe`；脚本支持静默安装 `/S` 与自动更新模式 `/S /UPDATE=1`。
 - 版本号与版本资源需同步更新：`zero_player/__init__.py`、`packaging/version_info.txt`、`packaging/installer.nsi`、`CHANGELOG.md`、`README.md` 与 Release 说明。
 
 ### 目录结构
@@ -199,12 +194,12 @@ zero_player/            应用源码
   ui/                   界面：主题、主界面、播放页、弹层、设置、弹窗
   mpv_lib.py            libmpv 渲染与播放控制封装
   media.py              标签 / 封面 / 视频封面截帧 / 主色提取
-  lrc.py                LRC 解析、逐字时间与歌词同步
+  lrc.py                LRC 解析与歌词时间轴
   library.py            媒体库与播放记录
   updater.py            双仓库更新检查与 Gitee→GitHub 下载
   win_assoc.py          Windows 当前用户文件关联
   windows_integration.py Windows 任务栏缩略图按钮、进度条与 SMTC 系统媒体集成
-  formats.py            音视频扩展名清单（59 + 61）
+  formats.py            音视频扩展名清单（74 + 83 = 157）
   playmode.py           四种播放模式定义、图标与显示名称
 assets/                 应用图标、Logo、安装器侧栏图、任务栏按钮图标等
 samples/                自制测试音频、视频、LRC 与字幕
@@ -215,24 +210,21 @@ docs/                   测试报告与界面截图
 
 ## 测试与验证
 
-- **Windows 真机验证（v1.2.0）**：在本机 Windows Python 3.12.10 + PySide6 6.12.1 环境运行源码自动化探针，逐项验证：
-  - 控制栏顺序为「音量 / 快退 15 秒 / 上一集 / 播放暂停 / 下一集 / 播放模式 / 快进 30 秒」，播放按钮精确居中；“音频”按钮文案更新；
-  - 音量按钮点击静音并弹出 230×52 滑块，拖动至 64% 自动解除静音，再次点击取消静音；
-  - 音乐快捷设置单页合并（432×540），不含音量滑块与均衡器开关，均衡器滑块修改后写入设置并可一键重置；播放模式弹窗 222×64，四个图标选项；
-  - 视频快捷设置仅「音频 / 画面 / 字幕」三页（432×574 / 574 / 546），每页均带对应重置按钮，无播放模式选择器与初始化页；
-  - 逐字歌词按时间部分变色且高亮色取自封面背景同色系；无封面无歌词时居中布局生效，无封面有歌词时恢复左封面右歌词；
-  - 任务栏图标进度 `SetProgressValue` 返回 `0`（S_OK）；通过 `PostMessage(WM_COMMAND, THBN_CLICKED)` 模拟任务栏“下一首 / 播放暂停”按钮均成功切换视频集数与播放状态；
-  - 通过 `GlobalSystemMediaTransportControlsSessionManager` 查询到 Zero Player 的 SMTC 会话：标题、歌手、专辑、封面、播放状态、上一首 / 下一首 / 暂停按钮与时间轴均正确；从 SMTC 触发播放暂停成功暂停本地 libmpv；Windows 10 系统音量弹窗实机显示当前歌曲、歌手、封面与媒体控制按钮；
-  - 设置中心 7 页正常，均衡器页已无启用开关；返回主页后窗口标题恢复并清除任务栏媒体会话。
-- **Windows 11 快捷设置**：Windows 11 Win+A 媒体卡片使用同一套 SMTC 会话（`SystemMediaTransportControls` / `GlobalSystemMediaTransportControlsSessionManager`），会话元数据、封面与时间轴已通过系统会话管理器核对；Windows 11 界面由系统渲染同一媒体会话。
-- **Windows 真机历史验证（v1.1.0）**：无边框窗口、返回主页、顶栏齿轮设置、快捷设置与设置中心重排、四种播放模式逻辑测试。
-- **Windows 11 真机历史验证（v1.0.1）**：覆盖安装 v1.0.0 → v1.0.1，日志确认从 `C:\Program Files\Zero Player\_internal\mpv\libmpv-2.dll` 加载播放内核；音频、视频、4K 120fps 与 HEVC 10bit HDR10 样片播放正常。
+- **Windows 真机验证（v1.3.0）**：在本机 Windows 10 64 位、Python 3.12.10 + PySide6 6.12.1 环境运行源码自动化探针 `probe_v130.py`（退出码 0），逐项验证：
+  - 音频播放中控制栏自动隐藏、移动鼠标/触发活动后显示、鼠标停回内容区后再次自动隐藏；暂停时短暂显示随后同样自动隐藏；视频播放与暂停同样自动隐藏；
+  - 设置中心通用页已无“非全屏时自动隐藏控制栏”开关，默认设置与配置迁移后不再存在 `auto_hide_controls` 项；旧版 `schema=1` 文件关联自动合并为 157 个格式；
+  - 文件关联页显示“已关联 157 / 157 个格式”“音频 74 / 74”“视频 83 / 83”；
+  - 歌词为整行平滑放大：当前句 `17px → 27px`、约 0.42 秒缓出；切行滚动 760ms InOutCubic；捕获到过渡中间态（新句强调度约 0.47 时上一行同步缩小淡出），不再逐字高亮；
+  - 用 ffmpeg 生成 34 个真实媒体文件（覆盖 3GP、AC-3、ADTS、AU、AVI、CAF、DTS、E-AC-3、F4V、FLV、H.264/H.265 裸流、IVF、M2TS、M4B、M4P、M4V、MKA、MKV、MOV、MPG、NUT、OGA、OGV、Opus、TS、TTA、VOB、Wave64、WAVE、WebM、WMV、WV、Y4M 等），逐个用播放器打开并确认开始播放，34 / 34 通过；
+  - 设置中心 7 页正常、关于页显示 Version 1.3.0 / Build 2027.01.01；版本递增并同步 CHANGELOG、README、Release 说明。
+- **Windows 真机历史验证（v1.2.0）**：任务栏缩略图按钮、任务栏进度、SMTC 会话元数据 / 封面 / 时间轴、音量按钮与滑块、QQ 音乐风格播放模式、分栏快捷设置、逐字歌词与无封面无歌词居中布局（v1.3.0 已将逐字歌词改为逐行平滑放大）。
+- **Windows 真机历史验证（v1.1.0 / v1.0.1）**：无边框窗口、返回主页、顶栏齿轮设置、快捷设置与设置中心重排、四种播放模式逻辑；覆盖安装与内置 libmpv 加载；4K 120fps 与 HEVC 10bit HDR10 样片播放。
 - 硬件解码驱动在虚拟化测试环境中未能启用，实际硬解与 HDR 屏幕输出仍取决于用户的 Windows 显卡与驱动环境。
 - 详细测试项目、结果与已知限制见 [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md)。
 
 ## 版本与更新日志
 
-- 当前版本：**v1.2.0**（2027-01-01）
+- 当前版本：**v1.3.0**（2027-01-01）
 - 完整更新内容见 [`CHANGELOG.md`](CHANGELOG.md)
 - Release 页面说明：<https://gitee.com/zeroapp/zero-player/releases> · <https://github.com/doubao30/zero-player/releases>
 

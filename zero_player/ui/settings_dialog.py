@@ -427,9 +427,7 @@ class SettingsDialog(ModalDialog):
     def _build_general_page(self) -> QWidget:
         page, lay = self._new_page()
 
-        c = self._card(lay, "播放与启动", "调整控制栏自动隐藏、续播与最近记录。", "play_circle")
-        c.addWidget(self._switch_row("auto_hide_controls", "非全屏时自动隐藏控制栏",
-                                     "默认开启：播放中鼠标静止约 3 秒后底部控制栏淡出，移动鼠标或点击画面立即显示。"))
+        c = self._card(lay, "播放与启动", "调整续播与最近记录；底部控制栏在播放与暂停时均会自动隐藏。", "play_circle")
         c.addWidget(self._switch_row("resume_playback", "视频续播（记录播放进度）",
                                      "仅对视频生效：再次打开同一视频时从上次停止的位置继续播放；音频始终从头播放。"))
         c.addWidget(self._switch_row("remember_recent", "记录最近打开的音视频",
@@ -955,10 +953,10 @@ class SettingsDialog(ModalDialog):
         # 能力
         c = self._card(lay, "内核与能力", "", "sparkles")
         caps = [
-            ("film", "视频", "4K / 8K 原分辨率 · 4K 120fps · HEVC / H.264 高码率 · AV1 / VP9 · MKV / FLV / TS / WMV / AVI / WebM 等全格式 · HDR10 / HLG / 杜比视界色调映射"),
-            ("music", "音频", "MP3 / FLAC / ALAC / APE / WAV / DSD / Opus 等全格式 · 标签与封面 · 同目录 .lrc 同步滚动歌词 · 五段均衡器与响度均衡"),
+            ("film", "视频", "4K / 8K 原分辨率 · 4K 120fps · HEVC / H.264 高码率 · AV1 / VP9 · MKV / FLV / TS / WMV / AVI / WebM 等 157 种常见音视频格式 · HDR10 / HLG / 杜比视界色调映射"),
+            ("music", "音频", "MP3 / FLAC / ALAC / APE / WAV / DSD / Opus 等全格式 · 标签与封面 · 同目录 .lrc 逐行平滑放大高亮 · 五段均衡器与响度均衡"),
             ("subtitles", "字幕", "同名字幕自动加载 · 内嵌字幕切换 · 手动加载 · 字号 / 颜色 / 描边 / 底部边距 / 延迟实时调节"),
-            ("camera_play", "界面与工具", "最近打开卡片 · 半透明自动隐藏控制栏 · 时间轴画面缩略图预览 · 0.5×–8.0× 无级倍速 · 无损 PNG 截图 · 选集面板"),
+            ("camera_play", "界面与工具", "最近打开卡片 · 控制栏自动隐藏（固定生效） · 时间轴画面缩略图预览 · 0.5×–8.0× 无级倍速 · 无损 PNG 截图 · 选集面板"),
             ("download", "双通道更新", "Gitee 优先、GitHub 备用 · 后台自动检查 · 静默更新并重启 · 每次 Release 写明更新内容"),
         ]
         for icon, k, text in caps:

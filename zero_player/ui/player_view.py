@@ -89,7 +89,6 @@ class PlayerView(QWidget):
         self._speed = 1.0
         self._ended = False
         self._fullscreen = False
-        self._auto_hide_default = True
         self._controls_visible = False
         self._open_popup: QWidget | None = None
         self._dialog_depth = 0
@@ -370,18 +369,17 @@ class PlayerView(QWidget):
             pass
 
     def _reset_hide_timer(self) -> None:
+        """所有音视频播放页统一自动隐藏控制栏：鼠标静止约 2.8 秒后淡出，播放或暂停均生效。"""
         self._hide_timer.stop()
         if not self._active:
             return
         if self._open_popup is not None or self._dialog_depth > 0:
             return
-        if self.controller.is_paused():
-            return
-        if not (bool(self.settings.get("auto_hide_controls", True)) or self._fullscreen):
-            return
         self._hide_timer.start()
 
     def _cursor_over_controls(self) -> bool:
+        if not self._controls_visible:
+            return False
         try:
             pos = self.mapFromGlobal(QCursor.pos())
         except Exception:
@@ -402,10 +400,6 @@ class PlayerView(QWidget):
             return
         if self._open_popup is not None or self._dialog_depth > 0:
             return
-        if self.controller.is_paused():
-            return
-        if not (bool(self.settings.get("auto_hide_controls", True)) or self._fullscreen):
-            return
         if self._cursor_over_controls():
             self._hide_timer.start(1300)
             return
@@ -415,11 +409,7 @@ class PlayerView(QWidget):
     def set_fullscreen_state(self, value: bool) -> None:
         self._fullscreen = bool(value)
         if self._active:
-            if self._fullscreen or bool(self.settings.get("auto_hide_controls", True)):
-                self._reset_hide_timer()
-            else:
-                if not self.controller.is_paused():
-                    self._set_controls_visible(True)
+            self._reset_hide_timer()
 
     # ------------------------------------------------------------------ opening media
     @staticmethod
@@ -732,12 +722,8 @@ class PlayerView(QWidget):
         except Exception:
             pass
         self._on_tracks_changed()
-        # 打开时默认自动隐藏（视频/音频一致；可在设置里调整窗口模式行为）
-        if bool(self.settings.get("auto_hide_controls", True)) or self._fullscreen:
-            if not self.controller.is_paused():
-                self._hide_timer.start(2600)
-        else:
-            self._set_controls_visible(True)
+        # 打开时统一自动隐藏
+        self._hide_timer.start(2600)
         self._update_cursor()
 
     def _on_stopped(self) -> None:
@@ -751,15 +737,11 @@ class PlayerView(QWidget):
             pass
         if not self._active:
             return
-        if paused:
-            self._hide_timer.stop()
+        # 播放与暂停都自动隐藏：暂停时短暂显示控制栏，随后继续按统一计时淡出
+        if not self._controls_visible:
             self._set_controls_visible(True)
-        else:
-            self._update_cursor()
-            if bool(self.settings.get("auto_hide_controls", True)) or self._fullscreen:
-                self._reset_hide_timer()
-            else:
-                self._set_controls_visible(True)
+        self._reset_hide_timer()
+        self._update_cursor()
 
     def _on_duration_changed(self, duration: float) -> None:
         if duration and duration > 0 and self._active:
@@ -830,9 +812,11 @@ class PlayerView(QWidget):
                 self.taskbar.set_playing(False)
             except Exception:
                 pass
+            self._reset_hide_timer()
         else:
             self._hide_timer.stop()
             self._set_controls_visible(True)
+            self._reset_hide_timer()
 
     def _replay_current(self) -> None:
         if not self._active:
@@ -1269,10 +1253,9 @@ class PlayerView(QWidget):
     def _on_popup_closed(self) -> None:
         if not self._active:
             return
-        if self.controller.is_paused():
+        if not self._controls_visible:
             self._set_controls_visible(True)
-        else:
-            self._reset_hide_timer()
+        self._reset_hide_timer()
 
     def open_speed_popup(self) -> None:
         if not self._active:
@@ -1694,12 +1677,8 @@ class PlayerView(QWidget):
             self._set_speed(float(self.settings.get("default_speed", 1.0)))
         if new_settings.get("hwdec") != old_settings.get("hwdec"):
             self.show_toast("硬件解码设置已更新，对之后打开或重新解码的视频生效", "info", 2800, bottom=150)
-        if bool(self.settings.get("auto_hide_controls", True)) or self._fullscreen:
-            if not self.controller.is_paused():
-                self._reset_hide_timer()
-        else:
-            if not self.controller.is_paused():
-                self._set_controls_visible(True)
+        if not self.controller.is_paused() or self._controls_visible:
+            self._reset_hide_timer()
 
     # ------------------------------------------------------------------ taskbar / SMTC
     def _taskbar_attach_and_publish(self, *, kind: str, title: str, artist: str, album: str,

@@ -7,7 +7,7 @@ SetCompressorDictSize 64
 !include "LogicLib.nsh"
 
 !define APP_NAME "Zero Player 播放器"
-!define APP_VERSION "1.2.0"
+!define APP_VERSION "1.3.0"
 !define APP_PUBLISHER "zeroapp"
 !define APP_EXE "ZeroPlayer.exe"
 !define APP_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZeroPlayer"
@@ -28,7 +28,7 @@ RequestExecutionLevel admin
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${ASSETS_DIR}\installer_sidebar.bmp"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${ASSETS_DIR}\installer_sidebar.bmp"
 !define MUI_WELCOMEPAGE_TITLE "欢迎安装 ${APP_NAME}"
-!define MUI_WELCOMEPAGE_TEXT "Zero Player 是一款面向 Windows 10/11 的本地音视频播放器：支持主流音视频格式、4K 120 帧、HDR10 与杜比视界色调映射、外挂字幕、逐字歌词，以及 Windows 任务栏媒体控制与系统媒体中心集成。$\r$\n$\r$\n本向导将把 ${APP_NAME} v${APP_VERSION} 安装到您的电脑。"
+!define MUI_WELCOMEPAGE_TEXT "Zero Player 是一款面向 Windows 10/11 的本地音视频播放器：支持 157 种音视频格式、4K 120 帧、HDR10 与杜比视界色调映射、外挂字幕、歌词逐行平滑放大高亮，以及 Windows 任务栏媒体控制与系统媒体中心集成。$\r$\n$\r$\n本向导将把 ${APP_NAME} v${APP_VERSION} 安装到您的电脑。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "立即启动 ${APP_NAME}"
 !define MUI_FINISHPAGE_LINK "访问项目主页（Gitee）"

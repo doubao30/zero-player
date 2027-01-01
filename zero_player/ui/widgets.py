@@ -742,6 +742,84 @@ class ModalDialog(QDialog):
             self.setProperty("_positioned", True)
 
 
+class HoverTextButton(QWidget):
+    """仅显示图标的按钮；鼠标悬停时展开并显示文字（用于顶栏「设置」）。"""
+
+    clicked = Signal()
+
+    def __init__(self, text: str = "设置", icon: str = "gear", size: int = 34, icon_size: int = 18,
+                 parent: QWidget | None = None, font_size: int = 12):
+        super().__init__(parent)
+        self._text = text
+        self._icon = icon
+        self._icon_size = icon_size
+        self._size = size
+        self._font_size = font_size
+        self._hover = False
+        self._down = False
+        self.setFixedSize(size, size)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setMouseTracking(True)
+
+    def _expanded_width(self) -> int:
+        fm = QFontMetrics(font(self._font_size, 600))
+        return max(self._size, 10 + self._icon_size + 6 + fm.horizontalAdvance(self._text) + 12)
+
+    def enterEvent(self, e):
+        self._hover = True
+        self.setFixedWidth(self._expanded_width())
+        self.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._hover = False
+        self._down = False
+        self.setFixedWidth(self._size)
+        self.update()
+        super().leaveEvent(e)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            self._down = True
+            self.update()
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            was = self._down
+            self._down = False
+            self.update()
+            if was and self.rect().contains(e.position().toPoint()):
+                self.clicked.emit()
+            e.accept()
+            return
+        super().mouseReleaseEvent(e)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
+        if self._hover or self._down:
+            p.fillPath(rounded_path(r, 9), QColor(theme.HOVER_STRONG if self._down else theme.HOVER))
+        icon_color = theme.TEXT if (self._hover or self._down) else theme.TEXT_2
+        if self._hover:
+            ix = 10.0
+            iy = (self.height() - self._icon_size) / 2.0
+            icons.paint_icon(p, self._icon, icon_color, ix, iy, self._icon_size, 1.8)
+            p.setFont(font(self._font_size, 600))
+            p.setPen(QColor(icon_color))
+            p.drawText(QRectF(ix + self._icon_size + 6, 0, self.width() - ix - self._icon_size - 10, self.height()),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self._text)
+        else:
+            ix = (self.width() - self._icon_size) / 2.0
+            iy = (self.height() - self._icon_size) / 2.0
+            icons.paint_icon(p, self._icon, icon_color, ix, iy, self._icon_size, 1.8)
+        p.end()
+
+
 class DialogHeader(QWidget):
     """标题栏：标题 + 可选副标题 + 关闭按钮。"""
 

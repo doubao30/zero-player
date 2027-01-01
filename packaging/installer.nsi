@@ -7,7 +7,7 @@ SetCompressorDictSize 64
 !include "LogicLib.nsh"
 
 !define APP_NAME "Zero Player 播放器"
-!define APP_VERSION "1.0.1"
+!define APP_VERSION "1.1.0"
 !define APP_PUBLISHER "zeroapp"
 !define APP_EXE "ZeroPlayer.exe"
 !define APP_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZeroPlayer"

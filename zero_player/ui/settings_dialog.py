@@ -17,7 +17,7 @@ from ..config import DEFAULT_SETTINGS, AppData
 from ..mpv_lib import format_speed
 from ..paths import default_screenshot_dir, assets_dir
 from . import icons, theme
-from .player_popups import EqualizerWidget
+from .player_popups import EqualizerWidget, PlayModeSelector
 from .theme import font
 from .widgets import (CardFrame, HLine, IconButton, LinkButton, ModalDialog, PillButton, ToggleSwitch,
                       rounded_path)
@@ -77,10 +77,12 @@ class SettingsDialog(ModalDialog):
     checkUpdateRequested = Signal()
 
     PAGE_META = [
-        ("通用", "启动行为、截图保存位置与 Windows 文件关联"),
-        ("音频", "输出设备、均衡器、响度均衡与默认播放速度"),
-        ("视频", "画面比例、硬件解码、画面增强、HDR 与杜比视界色调映射"),
-        ("字幕", "自动加载策略、字号、延迟、位置与描边"),
+        ("通用", "启动行为、播放模式、截图保存位置与 Windows 文件关联"),
+        ("均衡器", "五段均衡器：60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz，范围 −12 dB 至 +12 dB"),
+        ("字幕", "自动加载策略、字体、颜色、字号、延迟、位置与描边"),
+        ("音频调节", "输出设备、声道与单声道合并、音量均衡、音量、延迟与默认倍速"),
+        ("视频调节", "画面比例、硬件解码、画面亮度与色彩微调、HDR 与杜比视界色调映射"),
+        ("字幕重置", "弹幕 / 字幕重置（初始化）与音频、视频、均衡器快捷调节恢复默认"),
         ("关于与更新", "版本信息、内核能力和双通道自动更新"),
     ]
 
@@ -146,8 +148,8 @@ class SettingsDialog(ModalDialog):
         sl.addLayout(brand)
         sl.addSpacing(16)
 
-        nav_items = [("sliders", "通用"), ("music", "音频"), ("film", "视频"), ("subtitles", "字幕"),
-                     ("info", "关于与更新")]
+        nav_items = [("gear", "通用"), ("sliders", "均衡器"), ("subtitles", "字幕"), ("volume", "音频调节"),
+                     ("film", "视频调节"), ("refresh", "字幕重置"), ("info", "关于与更新")]
         for i, (icon, label) in enumerate(nav_items):
             btn = SideNavButton(i, icon, label, sidebar)
             btn.clicked.connect(self._select_page)
@@ -187,9 +189,11 @@ class SettingsDialog(ModalDialog):
         self.stack = QStackedWidget(right)
         self.stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
         self.stack.addWidget(self._wrap_page(self._build_general_page()))
+        self.stack.addWidget(self._wrap_page(self._build_equalizer_page()))
+        self.stack.addWidget(self._wrap_page(self._build_subtitle_page()))
         self.stack.addWidget(self._wrap_page(self._build_audio_page()))
         self.stack.addWidget(self._wrap_page(self._build_video_page()))
-        self.stack.addWidget(self._wrap_page(self._build_subtitle_page()))
+        self.stack.addWidget(self._wrap_page(self._build_reset_page()))
         self.stack.addWidget(self._wrap_page(self._build_about_page()))
         rl.addWidget(self.stack, 1)
 
@@ -233,7 +237,7 @@ class SettingsDialog(ModalDialog):
         return page, lay
 
     def _select_page(self, index: int) -> None:
-        index = max(0, min(4, int(index)))
+        index = max(0, min(len(self.PAGE_META) - 1, int(index)))
         self.stack.setCurrentIndex(index)
         for i, btn in enumerate(self._nav_buttons):
             btn.set_selected(i == index)
@@ -247,6 +251,10 @@ class SettingsDialog(ModalDialog):
             return
         self.data.settings[key] = value
         self._saving_timer.start()
+
+    def _on_settings_play_mode(self, mode: str) -> None:
+        from ..playmode import normalize_play_mode
+        self._set("play_mode", normalize_play_mode(mode))
 
     def _save_now(self) -> None:
         try:
@@ -427,6 +435,18 @@ class SettingsDialog(ModalDialog):
         c.addWidget(self._switch_row("remember_recent", "记录最近打开的音视频",
                                      "在主界面展示最近打开的音频与视频；视频没有原封面时用上次播放位置截帧作为封面。"))
 
+        c = self._card(lay, "播放模式", "对音频与视频当前文件夹列表生效；也可在播放页底部的播放模式按钮中随时切换。", "play_circle")
+        self._settings_play_selector = PlayModeSelector(self.data.settings.get("play_mode", "sequential"), self)
+        self._settings_play_selector.modeChanged.connect(self._on_settings_play_mode)
+        c.addWidget(self._settings_play_selector)
+        self._loaders.append(lambda: self._settings_play_selector.set_mode(self.data.settings.get("play_mode", "sequential")))
+        hint = QLabel("随机播放：在当前文件夹列表内随机选择下一项；单曲循环：反复播放当前文件；"
+                      "顺序播放：按顺序播到末尾后停止；列表循环：按顺序播完整个文件夹后回到第一项继续循环。")
+        hint.setFont(font(11, 400))
+        hint.setWordWrap(True)
+        hint.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
+        c.addWidget(hint)
+
         c = self._card(lay, "截图", "截取当前视频画面，默认保存为无损 PNG。", "camera_play")
         c.addWidget(self._switch_row("screenshot_with_subtitles", "截取画面时包含字幕",
                                      "关闭后只保存纯净视频画面（不含内嵌与外挂字幕）。"))
@@ -579,6 +599,38 @@ class SettingsDialog(ModalDialog):
         area.setWidget(host)
         return area
 
+    # ------------------------------------------------------------------ equalizer page
+    def _build_equalizer_page(self) -> QWidget:
+        page, lay = self._new_page()
+        c = self._card(lay, "五段均衡器", "60 Hz / 230 Hz / 910 Hz / 3.6 kHz / 14 kHz，范围 −12 dB 至 +12 dB；开启后实时处理音频。", "sliders")
+        c.addWidget(self._switch_row("eq_enabled", "启用均衡器", "开启后按下方五个频段的增益实时处理音频。"))
+        self._settings_eq = EqualizerWidget(self.data.settings.get("eq_bands"), self)
+        self._settings_eq.setFixedHeight(176)
+        self._settings_eq.bandsChanged.connect(self._on_eq_bands_changed)
+        c.addWidget(self._settings_eq)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        reset = LinkButton("恢复均衡器默认值（全部 0 dB）", color=theme.MUTED, font_size=11)
+        reset.clicked.connect(self._reset_equalizer)
+        row.addWidget(reset)
+        c.addLayout(row)
+        c = self._card(lay, "预设提示", "均衡器会与音量均衡、单声道合并一起作用于当前播放，并自动保存。", "music")
+        for text in ("想增加低音：适当提升 60Hz 与 230Hz；想增强人声清晰度：适当提升 910Hz 与 3.6kHz。",
+                     "想降低齿音或刺耳感：适当降低 3.6kHz 与 14kHz；不确定时保持 0 dB 即可。"):
+            lbl = QLabel("·  " + text)
+            lbl.setFont(font(12, 400))
+            lbl.setWordWrap(True)
+            lbl.setStyleSheet(f"color: {theme.TEXT_2}; background: transparent;")
+            c.addWidget(lbl)
+        lay.addStretch(1)
+        return page
+
+    def _reset_equalizer(self) -> None:
+        self.data.settings["eq_enabled"] = False
+        self.data.settings["eq_bands"] = [0, 0, 0, 0, 0]
+        self._saving_timer.start()
+        self._reload_all()
+
     # ------------------------------------------------------------------ audio page
     def _build_audio_page(self) -> QWidget:
         page, lay = self._new_page()
@@ -614,14 +666,6 @@ class SettingsDialog(ModalDialog):
         c = self._card(lay, "播放速度", "默认播放速度；当前播放的倍速可在播放页「倍速」中 0.5×–8.0× 无级调节。", "rotate_cw")
         c.addWidget(self._slider_row("default_speed", "默认倍速", 50, 800,
                                      lambda v: format_speed(v / 100.0), scale=100))
-
-        c = self._card(lay, "均衡器", "五段均衡器：60 Hz / 230 Hz / 910 Hz / 3.6 kHz / 14 kHz，范围 −12 dB 至 +12 dB。", "sliders")
-        c.addWidget(self._switch_row("eq_enabled", "启用均衡器", "开启后按下方频段增益实时处理音频。"))
-        self._settings_eq = EqualizerWidget(self.data.settings.get("eq_bands"), self)
-        self._settings_eq.setFixedHeight(140)
-        self._settings_eq.bandsChanged.connect(self._on_eq_bands_changed)
-        c.addWidget(self._settings_eq)
-        self._loaders.append(lambda: self._settings_eq.set_values(self.data.settings.get("eq_bands") or [0, 0, 0, 0, 0]))
 
         c = self._card(lay, "音频标签与歌词", "", "music")
         tips = [
@@ -690,7 +734,11 @@ class SettingsDialog(ModalDialog):
     # ------------------------------------------------------------------ video page
     def _build_video_page(self) -> QWidget:
         page, lay = self._new_page()
-        c = self._card(lay, "解码与渲染", "Zero Player 采用 libmpv / FFmpeg / libplacebo 内核，按原分辨率原画输出，不转码、不压缩。", "film")
+        c = self._card(lay, "视频调节 · 解码与渲染", "Zero Player 采用 libmpv / FFmpeg / libplacebo 内核，按原分辨率原画输出，不转码、不压缩。", "film")
+        c.addWidget(self._combo_row("aspect", "画面比例", [("原始比例（默认）", "original"), ("16:9 宽屏", "16:9"),
+                                                            ("16:10", "16:10"), ("4:3 经典", "4:3"),
+                                                            ("21:9 电影宽银幕", "21:9"), ("2.35:1 影院宽银幕", "2.35:1"),
+                                                            ("1:1 方形", "1:1"), ("9:16 竖屏", "9:16")]))
         hw_items = [("自动（安全）", "auto-safe"), ("自动（全部）", "auto"), ("D3D11VA", "d3d11va"),
                     ("DXVA2", "dxva2"), ("NVIDIA NVDEC", "cuda"), ("Intel QSV", "qsv"),
                     ("无硬件加速（软解）", "no")]
@@ -754,6 +802,72 @@ class SettingsDialog(ModalDialog):
                                      desc="字幕比声音慢时设为负值提前，字幕偏早时设为正值延后。"))
         lay.addStretch(1)
         return page
+
+    # ------------------------------------------------------------------ reset page
+    def _build_reset_page(self) -> QWidget:
+        page, lay = self._new_page()
+        c = self._card(lay, "弹幕 / 字幕重置（初始化）",
+                       "一键把字幕字号、延迟、底部边距、描边、颜色与自动加载等参数恢复到初始默认值，并重新应用到当前字幕。", "subtitles")
+        self._reset_button(c, "重置字幕设置（初始化）", "subtitles",
+                           "恢复：自动加载开、微软雅黑、字号 44px、白色字幕、黑色描边 2.4、底部边距 48px、字幕延迟 0.0s、字幕轨道自动。",
+                           self._reset_subtitle_settings, primary=True)
+        c = self._card(lay, "快捷调节重置", "与播放页「音画调节 / 音频调节」弹层中的重置页保持一致。", "refresh")
+        self._reset_button(c, "重置均衡器", "sliders",
+                           "关闭均衡器开关，并把 60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz 五个频段全部归零。",
+                           self._reset_equalizer_settings)
+        self._reset_button(c, "重置音频调节", "volume",
+                           "恢复自动输出设备、单声道合并关闭、音量均衡关闭、默认音量 100%、音频延迟 0.0s、默认倍速 1.0×。",
+                           self._reset_audio_settings)
+        self._reset_button(c, "重置视频调节", "film",
+                           "恢复原始画面比例、自动硬解、去隔行关闭、去色带开启、运动平滑关闭、HDR / 杜比视界色调映射开启、BT.2390、亮度 / 对比度 / 饱和度 / 伽马归零。",
+                           self._reset_video_settings)
+        c = self._card(lay, "全部初始化", "恢复所有设置（包括文件关联、截图目录与更新选项）到首次安装时的默认值。", "info")
+        self._reset_button(c, "恢复全部默认设置（初始化）", "refresh",
+                           "等同于设置窗口左下角的「恢复全部默认设置」，会重置通用、音频、视频、字幕、播放模式与更新选项。",
+                           self._reset_all, danger=True)
+        lay.addStretch(1)
+        return page
+
+    def _reset_button(self, card_layout: QVBoxLayout, text: str, icon_name: str, desc: str,
+                      handler: Callable[[], None], *, primary: bool = False, danger: bool = False) -> None:
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        btn = PillButton(text, icon=icon_name, kind="primary" if primary else ("danger" if danger else "surface"),
+                         height=36, parent=self, font_size=12, padding=12, tooltip=desc)
+        btn.clicked.connect(handler)
+        row.addWidget(btn, 0, Qt.AlignmentFlag.AlignTop)
+        lbl = QLabel(desc)
+        lbl.setFont(font(11, 400))
+        lbl.setWordWrap(True)
+        lbl.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
+        row.addWidget(lbl, 1)
+        card_layout.addLayout(row)
+
+    def _apply_reset(self, defaults: dict[str, Any]) -> None:
+        self._muted = True
+        for k, v in defaults.items():
+            if k in self.data.settings or k in DEFAULT_SETTINGS:
+                self.data.settings[k] = copy.deepcopy(v) if isinstance(v, list) else v
+        self._muted = False
+        self._saving_timer.start()
+        self._reload_all()
+
+    def _reset_subtitle_settings(self) -> None:
+        self._apply_reset({k: DEFAULT_SETTINGS[k] for k in (
+            "sub_auto", "sub_font", "sub_size", "sub_color", "sub_outline_color",
+            "sub_outline", "sub_margin", "sub_delay", "sub_track")})
+
+    def _reset_equalizer_settings(self) -> None:
+        self._apply_reset({"eq_enabled": False, "eq_bands": [0, 0, 0, 0, 0]})
+
+    def _reset_audio_settings(self) -> None:
+        self._apply_reset({k: DEFAULT_SETTINGS[k] for k in (
+            "audio_device", "mono_mix", "normalize_audio", "volume", "audio_delay", "default_speed")})
+
+    def _reset_video_settings(self) -> None:
+        self._apply_reset({k: DEFAULT_SETTINGS[k] for k in (
+            "aspect", "hwdec", "deinterlace", "deband", "motion_smooth", "dv_mode",
+            "tone_mapping", "brightness", "contrast", "saturation", "gamma")})
 
     # ------------------------------------------------------------------ about page
     def _build_about_page(self) -> QWidget:

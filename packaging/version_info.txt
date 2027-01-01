@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 1, 0),
-    prodvers=(1, 0, 1, 0),
+    filevers=(1, 1, 0, 0),
+    prodvers=(1, 1, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -16,12 +16,12 @@ VSVersionInfo(
         '080404b0',
         [StringStruct('CompanyName', 'zeroapp'),
          StringStruct('FileDescription', 'Zero Player 播放器'),
-         StringStruct('FileVersion', '1.0.1.0'),
+         StringStruct('FileVersion', '1.1.0.0'),
          StringStruct('InternalName', 'ZeroPlayer'),
          StringStruct('LegalCopyright', 'Copyright (c) 2026 zeroapp. MIT License'),
          StringStruct('OriginalFilename', 'ZeroPlayer.exe'),
          StringStruct('ProductName', 'Zero Player 播放器'),
-         StringStruct('ProductVersion', '1.0.1.0')])
+         StringStruct('ProductVersion', '1.1.0.0')])
     ]),
     VarFileInfo([VarStruct('Translation', [2052, 1200])])
   ]

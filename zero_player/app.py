@@ -46,7 +46,7 @@ class TitleBar(QWidget):
     def _build(self) -> None:
         from .ui import icons, theme
         from .ui.theme import font
-        from .ui.widgets import IconButton, PillButton
+        from .ui.widgets import HoverTextButton, IconButton, PillButton
 
         lay = QHBoxLayout(self)
         lay.setContentsMargins(20, 0, 12, 0)
@@ -80,6 +80,12 @@ class TitleBar(QWidget):
                                    font_size=12, icon_size=15, padding=10, tooltip="打开任意音视频文件 (Ctrl+O)")
         self.open_btn.clicked.connect(lambda: self._win.open_file_dialog(None))
         lay.addWidget(self.open_btn)
+
+        self.home_btn = PillButton("返回主页", icon="back", kind="text", height=32, parent=self,
+                                   font_size=12, icon_size=15, padding=10, tooltip="返回主界面 (Esc)")
+        self.home_btn.clicked.connect(self._win.go_home_from_titlebar)
+        self.home_btn.hide()
+        lay.addWidget(self.home_btn)
         lay.addStretch(1)
 
         self.status_chip = QLabel("")
@@ -89,9 +95,8 @@ class TitleBar(QWidget):
         lay.addWidget(self.status_chip)
         lay.addSpacing(4)
 
-        self.settings_btn = IconButton("menu", 40, 21, color=theme.TEXT_2, hover_color=theme.TEXT,
-                                       hover_bg=theme.HOVER, radius=10,
-                                       tooltip="设置（三横线）", parent=self)
+        # 设置按钮：不再使用三横线图标，平时只显示齿轮，鼠标悬停时展开「设置」文字
+        self.settings_btn = HoverTextButton("设置", "gear", 34, 18, parent=self, font_size=12)
         self.settings_btn.clicked.connect(self._win.open_settings)
         lay.addWidget(self.settings_btn)
 
@@ -118,6 +123,11 @@ class TitleBar(QWidget):
     def set_maximized(self, value: bool) -> None:
         self.max_btn.set_icon("restore" if value else "maximize")
         self.max_btn.setToolTip("还原" if value else "最大化")
+
+    def set_player_mode(self, in_player: bool) -> None:
+        """播放页显示「返回主页」并隐藏顶栏设置入口（底部齿轮已提供设置）。"""
+        self.home_btn.setVisible(bool(in_player))
+        self.settings_btn.setVisible(not bool(in_player))
 
     def set_playing(self, playing: bool, name: str = "") -> None:
         if playing and name:
@@ -167,6 +177,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self, initial_file: str | None = None):
         super().__init__()
+        # 无边框窗口：去掉 Windows 原生白色标题栏，只保留应用内自绘标题栏
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(QIcon(str(paths.assets_dir() / "zero_player.ico")))
         self.setMinimumSize(1024, 680)
@@ -329,10 +341,22 @@ class MainWindow(QMainWindow):
 
     def _refresh_titlebar(self) -> None:
         in_player = self.stack.currentWidget() is self.player
+        self.title_bar.set_player_mode(in_player)
         if in_player and self._current_path:
             self.title_bar.set_playing(True, Path(self._current_path).name)
         else:
             self.title_bar.set_playing(False)
+
+    def go_home_from_titlebar(self) -> None:
+        """顶栏「返回主页」按钮：播放页正常保存进度后返回，其余情况直接回主页。"""
+        if self.stack.currentWidget() is self.player:
+            try:
+                self.player._go_home()
+                return
+            except Exception:
+                self._on_request_home()
+        else:
+            self._on_request_home()
 
     # ------------------------------------------------------------------ open / play
     def open_file_dialog(self, kind: str | None = None) -> None:
@@ -383,7 +407,7 @@ class MainWindow(QMainWindow):
             pass
         self.stack.setCurrentWidget(self.home_view)
         self._current_path = None
-        self.title_bar.set_playing(False)
+        self._refresh_titlebar()
         self._refresh_home(generate_missing_covers=True)
         self.home_view.setFocus(Qt.FocusReason.OtherFocusReason)
 

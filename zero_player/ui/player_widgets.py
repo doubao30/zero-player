@@ -647,18 +647,13 @@ class TimelinePreview(QWidget):
 # 顶部栏 / 左侧截图按钮
 # ---------------------------------------------------------------------------
 class PlayerTopBar(QWidget):
-    backClicked = Signal()
+    """视频画面顶部的片名与规格信息；返回主页按钮已移至主窗口顶栏。"""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._title = ""
         self._badge = ""
         self._light = False
-        self.back_btn = IconButton("back", 36, 19, color=theme.TEXT_2, hover_color=theme.TEXT,
-                                   hover_bg=theme.HOVER, radius=18, tooltip="返回主页 (Esc)",
-                                   parent=self)
-        self.back_btn.move(16, 13)
-        self.back_btn.clicked.connect(self.backClicked.emit)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
@@ -669,15 +664,13 @@ class PlayerTopBar(QWidget):
         self.update()
 
     def set_light(self, light: bool) -> None:
-        """True：浅色音频页（深色文字、无暗色渐变）；False：视频画面上的暗色渐变顶栏。"""
+        """True：浅色文字；False：视频画面上的白色文字与暗色渐变顶栏。"""
         self._light = bool(light)
-        if self._light:
-            self.back_btn.set_colors(theme.TEXT_2, theme.TEXT, theme.HOVER)
-        else:
-            self.back_btn.set_colors("#FFFFFF", "#FFFFFF", theme.CHROME_HOVER)
         self.update()
 
     def paintEvent(self, _e):
+        if not self._title and not self._badge:
+            return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         w, h = self.width(), self.height()
@@ -687,7 +680,7 @@ class PlayerTopBar(QWidget):
             g.setColorAt(0.6, QColor(3, 6, 11, 105))
             g.setColorAt(1.0, QColor(3, 6, 11, 0))
             p.fillRect(self.rect(), g)
-        x = 64.0
+        x = 20.0
         title_font = font(14, 600)
         p.setFont(title_font)
         fm = QFontMetrics(title_font)
@@ -788,6 +781,7 @@ class ControlBar(QWidget):
     nextClicked = Signal()
     adjustClicked = Signal()
     speedClicked = Signal()
+    modeClicked = Signal()
     playlistClicked = Signal()
     settingsClicked = Signal()
 
@@ -821,7 +815,7 @@ class ControlBar(QWidget):
             for b in icon_btns:
                 b.set_colors(theme.TEXT_2, theme.TEXT, theme.HOVER)
             self.play_btn.set_accent_primary(True)
-            for b in (self.adjust_btn, self.speed_btn, self.playlist_btn):
+            for b in (self.adjust_btn, self.speed_btn, self.mode_btn, self.playlist_btn):
                 b.set_kind("surface")
             self.settings_btn.set_colors(theme.TEXT_2, theme.TEXT, theme.HOVER)
             self.timeline.set_light_surface(True)
@@ -831,7 +825,7 @@ class ControlBar(QWidget):
             for b in icon_btns:
                 b.set_colors(theme.CHROME_TEXT, theme.CHROME_TEXT, theme.CHROME_HOVER)
             self.play_btn.set_accent_primary(False)
-            for b in (self.adjust_btn, self.speed_btn, self.playlist_btn):
+            for b in (self.adjust_btn, self.speed_btn, self.mode_btn, self.playlist_btn):
                 b.set_kind("glass")
             self.settings_btn.set_colors(theme.CHROME_TEXT, theme.CHROME_TEXT, theme.CHROME_HOVER)
             self.timeline.set_light_surface(False)
@@ -883,16 +877,24 @@ class ControlBar(QWidget):
                                      tooltip="音画调节：音频、画面与字幕", font_size=12, padding=10)
         self.speed_btn = PillButton("1.0×", kind="glass", height=34, min_width=62, parent=self.right_box,
                                     tooltip="播放速度 0.5× – 8.0× 无级调节", font_size=12, padding=8)
+        self.mode_btn = PillButton("顺序播放", kind="glass", height=34, min_width=84, parent=self.right_box,
+                                   tooltip="播放模式：随机播放 / 单曲循环 / 顺序播放 / 列表循环", font_size=12, padding=8)
         self.playlist_btn = PillButton("选集", kind="glass", height=34, min_width=68, parent=self.right_box,
                                        tooltip="播放列表", font_size=12, padding=10)
         self.settings_btn = IconButton("gear", 36, 19, color=theme.CHROME_TEXT, hover_color=theme.CHROME_TEXT,
                                        hover_bg=theme.CHROME_HOVER, radius=10, tooltip="设置", parent=self.right_box)
-        for b in (self.adjust_btn, self.speed_btn, self.playlist_btn, self.settings_btn):
+        for b in (self.adjust_btn, self.speed_btn, self.mode_btn, self.playlist_btn, self.settings_btn):
             rb.addWidget(b)
         self.adjust_btn.clicked.connect(self.adjustClicked.emit)
         self.speed_btn.clicked.connect(self.speedClicked.emit)
+        self.mode_btn.clicked.connect(self.modeClicked.emit)
         self.playlist_btn.clicked.connect(self.playlistClicked.emit)
         self.settings_btn.clicked.connect(self.settingsClicked.emit)
+
+    def set_play_mode(self, mode: str) -> None:
+        from ..playmode import play_mode_label
+        self.mode_btn.setText(play_mode_label(mode))
+        self.mode_btn.setToolTip("播放模式：" + play_mode_label(mode) + "（点击切换）")
 
     def _icon_btn(self, icon: str, size: int, icon_size: int, tooltip: str, badge: str = "") -> IconButton:
         btn = IconButton(icon, size, icon_size, color=theme.CHROME_TEXT, hover_color=theme.CHROME_TEXT,

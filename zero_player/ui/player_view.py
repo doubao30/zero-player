@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import os
+import random
 import re
 import threading
 import time
@@ -23,8 +24,9 @@ from ..media import (AudioInfo, dominant_colors, extract_video_image, find_video
                      read_audio_info, resolve_audio_lyrics, audio_tech_bits)
 from ..mpv_lib import MpvLibController, format_speed, sub_pos_from_margin
 from ..paths import resolve_screenshot_dir
+from ..playmode import normalize_play_mode, play_mode_label
 from . import icons, theme
-from .player_popups import (AdjustPopup, PlaylistPopup, SpeedPopup, position_popup_above)
+from .player_popups import (AdjustPopup, PlayModePopup, PlaylistPopup, SpeedPopup, position_popup_above)
 from .player_widgets import (AudioView, ControlBar, PlayerTopBar, ScreenshotSideButton, TimelinePreview,
                              VideoSurface)
 from .widgets import Toast
@@ -188,7 +190,6 @@ class PlayerView(QWidget):
         self.audio_view.doubleClicked.connect(self._on_surface_double_click)
         self.audio_view.rightClicked.connect(self._show_context_menu)
 
-        self.top_bar.backClicked.connect(self._go_home)
         self.screenshot_btn.clicked.connect(self.take_screenshot)
 
         bar = self.control_bar
@@ -200,8 +201,14 @@ class PlayerView(QWidget):
         bar.playPauseClicked.connect(self.toggle_play)
         bar.adjustClicked.connect(self.open_adjust_popup)
         bar.speedClicked.connect(self.open_speed_popup)
+        bar.modeClicked.connect(self.open_play_mode_popup)
         bar.playlistClicked.connect(self.open_playlist_popup)
         bar.settingsClicked.connect(self._request_settings)
+        try:
+            from ..playmode import normalize_play_mode
+            bar.set_play_mode(normalize_play_mode(self.settings.get("play_mode")))
+        except Exception:
+            pass
         tl = bar.timeline
         tl.hoverTime.connect(self._on_timeline_hover)
         tl.hoverLeft.connect(self._on_timeline_hover_left)
@@ -251,7 +258,8 @@ class PlayerView(QWidget):
     def _raise_overlays(self) -> None:
         if self._kind == "audio":
             self.audio_view.raise_()
-        self.top_bar.raise_()
+        elif self.top_bar.isVisible():
+            self.top_bar.raise_()
         if self._kind == "video":
             self.screenshot_btn.raise_()
         self.control_bar.raise_()
@@ -295,7 +303,9 @@ class PlayerView(QWidget):
         self._fade_target = visible
         self._fade_group.stop()
         self._apply_subtitle_position()
-        bars = (self.top_bar, self.screenshot_btn, self.control_bar)
+        bars = (self.screenshot_btn, self.control_bar) if self._kind == "audio" else (self.top_bar, self.screenshot_btn, self.control_bar)
+        if self._kind == "audio":
+            self.top_bar.hide()
         if not visible:
             self.preview.hide()
         if not animate:
@@ -640,6 +650,8 @@ class PlayerView(QWidget):
         try:
             self.control_bar.apply_mode(kind)
             self.top_bar.set_light(kind == "audio" and theme.IS_LIGHT)
+            from ..playmode import normalize_play_mode
+            self.control_bar.set_play_mode(normalize_play_mode(self.settings.get("play_mode")))
         except Exception:
             pass
         try:
@@ -651,6 +663,7 @@ class PlayerView(QWidget):
             self.audio_view.show()
             self.audio_view.raise_()
             self.screenshot_btn.hide()
+            self.top_bar.hide()
             self.setCursor(Qt.CursorShape.ArrowCursor)
         else:
             self.audio_view.hide()
@@ -754,19 +767,45 @@ class PlayerView(QWidget):
         self._ended = True
         if reason == "eof":
             self._save_current_progress(eof=True)
-            if len(self._playlist) > 1:
-                nxt = (self._playlist_index + 1) % len(self._playlist)
-                # 播放列表最后一集播完后不自动回到第一集，停在片尾
-                if nxt != 0 or self._playlist_index == 0:
-                    if self._playlist_index + 1 < len(self._playlist):
-                        QTimer.singleShot(260, lambda idx=self._playlist_index + 1: self.play_index(idx))
-                        return
+            mode = normalize_play_mode(self.settings.get("play_mode"))
+            n = len(self._playlist)
+            if n > 0:
+                if mode == "repeat_one":
+                    QTimer.singleShot(220, self._replay_current)
+                    return
+                if mode == "shuffle":
+                    if n > 1:
+                        choices = [i for i in range(n) if i != self._playlist_index]
+                        nxt = random.choice(choices)
+                    else:
+                        nxt = self._playlist_index
+                    QTimer.singleShot(260, lambda idx=nxt: self.play_index(idx))
+                    return
+                nxt = self._playlist_index + 1
+                if nxt < n:
+                    QTimer.singleShot(260, lambda idx=nxt: self.play_index(idx))
+                    return
+                if mode == "list_loop":
+                    QTimer.singleShot(260, lambda: self.play_index(0))
+                    return
             self._hide_timer.stop()
             self.control_bar.set_playing(False)
             self._set_controls_visible(True)
         else:
             self._hide_timer.stop()
             self._set_controls_visible(True)
+
+    def _replay_current(self) -> None:
+        if not self._active:
+            return
+        try:
+            self.controller.seek_absolute(0.0)
+            self.controller.set_pause(False)
+            self._ended = False
+            self.control_bar.set_playing(True)
+            self._reset_hide_timer()
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ progress & cover
     def _save_current_progress(self, eof: bool = False, sync_cover: bool = False) -> None:
@@ -1052,6 +1091,7 @@ class PlayerView(QWidget):
         entry = self._playlist[index]
         kind = entry.get("kind") or self._kind or "video"
         if self._active and self._current_path and index == self._playlist_index:
+            self._ended = False
             self.controller.seek_absolute(0.0)
             self.controller.set_pause(False)
             return
@@ -1137,6 +1177,25 @@ class PlayerView(QWidget):
         popup.speedChanged.connect(self._set_speed)
         self._open_popup_dialog(popup, self.control_bar.speed_btn)
 
+    def open_play_mode_popup(self) -> None:
+        if not self._active:
+            return
+        popup = PlayModePopup(self.settings.get("play_mode"), self)
+        popup.modeChosen.connect(self.set_play_mode)
+        self._open_popup_dialog(popup, self.control_bar.mode_btn)
+
+    def set_play_mode(self, mode: str, persist: bool = True) -> None:
+        mode = normalize_play_mode(mode)
+        self.settings["play_mode"] = mode
+        try:
+            self.data.settings["play_mode"] = mode
+            self.control_bar.set_play_mode(mode)
+        except Exception:
+            pass
+        if persist:
+            self._schedule_save()
+        self.show_toast(f"播放模式：{play_mode_label(mode)}", "info", 1500, bottom=150)
+
     def _set_speed(self, value: float) -> None:
         value = max(0.5, min(8.0, float(value)))
         self._speed = value
@@ -1193,6 +1252,19 @@ class PlayerView(QWidget):
                 c.set_property("sub-border-size", float(value))
             elif key == "sub_font":
                 c.set_property("sub-font", str(value))
+            elif key == "sub_color":
+                c.set_property("sub-color", str(value))
+            elif key == "sub_outline_color":
+                c.set_property("sub-border-color", str(value))
+            elif key == "play_mode":
+                self.set_play_mode(str(value), persist=False)
+            elif key == "sub_track":
+                try:
+                    if str(value) in ("no", "auto"):
+                        c.set_track("sub", str(value))
+                except Exception:
+                    pass
+                self._on_tracks_changed()
         except Exception:
             pass
         self._schedule_save()
@@ -1222,6 +1294,12 @@ class PlayerView(QWidget):
                 self.controller.set_track("sub", "no")
                 self._on_tracks_changed()
                 self.show_toast("已关闭字幕", "info", 1500, bottom=150)
+            except Exception:
+                pass
+        elif action == "reload_subtitle":
+            try:
+                self._apply_subtitle_position()
+                self.show_toast("字幕设置已重置为默认值", "info", 1700, bottom=150)
             except Exception:
                 pass
 

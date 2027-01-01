@@ -23,6 +23,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "resume_playback": True,         # 仅视频：继续上次播放位置（音频不记录进度）
     "remember_recent": True,         # 记录最近打开
     "check_updates_on_start": True,  # 启动时检查更新
+    "play_mode": "sequential",       # 播放模式：shuffle / repeat_one / sequential / list_loop
     "associations": all_extensions(),
     # 截图
     "screenshot_dir": "",            # 空 = 图片\Zero Player

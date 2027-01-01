@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ctypes
 import locale
+import logging
 import os
 import sys
 import time
@@ -92,6 +93,7 @@ class MpvAPI:
     """只加载一次的 libmpv 动态库封装。"""
 
     _instance: "MpvAPI | None" = None
+    _dll_dirs: list[Any] = []
 
     def __init__(self, lib: ctypes.CDLL):
         self.lib = lib
@@ -120,6 +122,34 @@ class MpvAPI:
         bind("mpv_render_context_free", None, [c_void_p])
 
     @classmethod
+    def _windows_candidates(cls) -> list[Path]:
+        """Windows 下所有可能的 libmpv 位置。
+
+        兼容三种运行形态：
+        - PyInstaller onedir：ZeroPlayer.exe 同级 `_internal/mpv/libmpv-2.dll`；
+        - 直接运行源码：项目 `vendor/mpv-lib/libmpv-2.dll`；
+        - 手动补装：程序目录 `mpv/libmpv-2.dll` 或 `_internal/mpv/libmpv-2.dll`。
+        """
+        out: list[Path] = []
+        exe = Path(sys.executable).resolve()
+        exe_dir = exe.parent
+        app_root = paths.app_root()
+        install_dir = paths.install_dir()
+        # 冻结后的 onedir 布局优先级最高
+        for p in (
+            exe_dir / "_internal" / "mpv" / "libmpv-2.dll",
+            app_root / "mpv" / "libmpv-2.dll",
+            exe_dir / "mpv" / "libmpv-2.dll",
+            install_dir / "mpv" / "libmpv-2.dll",
+            app_root / "vendor" / "mpv-lib" / "libmpv-2.dll",
+            install_dir / "vendor" / "mpv-lib" / "libmpv-2.dll",
+            Path(__file__).resolve().parent.parent / "vendor" / "mpv-lib" / "libmpv-2.dll",
+        ):
+            if p not in out:
+                out.append(p)
+        return out
+
+    @classmethod
     def load(cls) -> "MpvAPI":
         if cls._instance is not None:
             return cls._instance
@@ -128,11 +158,7 @@ class MpvAPI:
         if override:
             candidates.append(Path(override))
         if sys.platform == "win32":
-            candidates += [
-                paths.install_dir() / "mpv" / "libmpv-2.dll",
-                paths.app_root() / "vendor" / "mpv-lib" / "libmpv-2.dll",
-                Path(__file__).resolve().parent.parent / "vendor" / "mpv-lib" / "libmpv-2.dll",
-            ]
+            candidates += cls._windows_candidates()
         elif sys.platform == "darwin":
             candidates += [Path("/opt/homebrew/lib/libmpv.2.dylib"), Path("/usr/local/lib/libmpv.2.dylib")]
         else:
@@ -149,14 +175,16 @@ class MpvAPI:
                     if not cand.is_file():
                         continue
                     if sys.platform == "win32" and hasattr(os, "add_dll_directory"):
+                        # 保存返回值，避免目录句柄被垃圾回收后 DLL 依赖搜索失效
                         try:
-                            os.add_dll_directory(str(cand.parent))
+                            cls._dll_dirs.append(os.add_dll_directory(str(cand.parent)))
                         except Exception:
                             pass
                     lib = ctypes.CDLL(str(cand))
                 else:
                     lib = ctypes.CDLL(str(cand))
                 cls._instance = cls(lib)
+                logging.getLogger("zero_player").info("libmpv 播放内核已加载：%s", cand)
                 return cls._instance
             except Exception as exc:  # noqa: PERF203
                 last_err = exc
@@ -174,7 +202,9 @@ class MpvAPI:
                     return cls._instance
                 except Exception as exc:
                     last_err = exc
-        raise OSError(f"未能加载 libmpv 播放内核：{last_err}")
+        msg = f"未能加载 libmpv 播放内核：{last_err}"
+        logging.getLogger("zero_player").error(msg)
+        raise OSError(msg)
 
 
 def aspect_override_value(value: Any) -> str:
@@ -349,6 +379,7 @@ class MpvLibController(QObject):
         try:
             self.api = MpvAPI.load()
         except Exception as exc:
+            logging.getLogger("zero_player").error("libmpv 播放内核加载失败：%s", exc)
             self.errorOccurred.emit(str(exc))
             return False
         s = self.settings

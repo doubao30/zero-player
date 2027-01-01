@@ -1,11 +1,11 @@
-# Zero Player v1.0.0 测试报告
+# Zero Player v1.0.1 测试报告
 
-- 测试日期：2026-12-27
-- 被测版本：v1.0.0（Build 2026.12.27）
+- 测试日期：2027-01-01（v1.0.1）；2026-12-27（v1.0.0）
+- 被测版本：v1.0.1（Build 2027.01.01）
 - 软件定位：Windows 10 / 11 64 位本地音视频播放器（仅安装版，不提供便携版）
-- 对应截图目录：[`docs/screenshots/`](screenshots/)
+- 对应截图目录：[`docs/screenshots/`](screenshots/)；Windows 真机截图：`docs/screenshots/windows_v1.0.1/`
 
-> 说明：开发与功能自动化测试在 Linux 无头 X11（Xvfb）环境运行同一套 Python/PySide6/libmpv 源码；Windows 安装版通过 Windows Python 3.11.9（Wine）执行 PyInstaller 打包，再以 NSIS 生成安装包，并完成解包载荷一致性校验；由于测试容器仅有 wine64 且 Wine 6 与 Qt 6.8 不兼容，未能执行安装器或在 Wine 中启动 Windows 窗口，Windows 真机验收尚未完成，详见第 4 节与“已知限制”。
+> 说明：v1.0.1 修复了 Windows 安装版找不到内置 `_internal\mpv\libmpv-2.dll` 的问题，并已在本机 Windows 11 上完成安装、启动、音频、视频与高画质样片实测（见第 4 节）。其余界面自动化用例沿用 Linux Xvfb 环境下对同一套源码的测试结果。
 
 ## 1. 测试环境
 
@@ -13,7 +13,8 @@
 | --- | --- |
 | 自动化功能测试 | Ubuntu 22.04（容器），Xvfb 1440×900×24，Python 3.12.11，PySide6 6.8.3，系统 libmpv 0.34 / FFmpeg 4.4.2 |
 | 测试模式 | `ZERO_PLAYER_THEME=light`，`ZERO_PLAYER_AO=null`（无声卡环境使用空音频输出），`ZERO_PLAYER_HWDEC=no`（无 GPU 环境），独立数据目录 |
-| Windows 构建 | Windows Python 3.11.9（Wine 6.0.3 前缀），PyInstaller 6.16.0，内置 `libmpv-2.dll`（mpv-win64 官方构建） |
+| Windows 真机测试（v1.0.1） | Windows 11 64 位桌面环境，Windows Python 3.12.10，PySide6 6.12.1，PyInstaller 6.22.3，NSIS 3.08，内置 libmpv 2.0 API 7 |
+| Windows 构建（v1.0.0 历史记录） | Windows Python 3.11.9（Wine 6.0.3 前缀），PyInstaller 6.16.0，内置 `libmpv-2.dll`（mpv-win64 官方构建） |
 | 安装程序 | NSIS 3.08（Unicode MUI2，简体中文） |
 | 测试素材 | 全部由本项目脚本自制（无版权第三方媒体）：5 段 MP4、4 首音频、2 个 LRC、1 个 SRT、2 张海报 / 封面 |
 
@@ -102,7 +103,7 @@
 | S-05 | 音频设置页 | 均衡器、单声道合并、音量均衡、延迟、设备等全局默认项 | 通过 | `24_settings_audio.png`、`25_settings_audio_equalizer.png` |
 | S-06 | 视频设置页 | 硬件解码、色彩与画面处理、HDR / 杜比视界、画面比例等 | 通过 | `26_settings_video.png`、`27_settings_video_low.png` |
 | S-07 | 字幕设置页 | 自动加载、字号、延迟、底部边距、描边、字体 | 通过 | `28_settings_subtitle.png` |
-| S-08 | 关于与更新页 | 版本 v1.0.0、Build、双仓库地址、检查更新按钮、内核能力、联系方式、许可说明 | 通过 | `29_settings_about.png`、`30_settings_about_update.png` |
+| S-08 | 关于与更新页 | 版本 v1.0.1、Build、双仓库地址、检查更新按钮、内核能力、联系方式、许可说明 | 通过 | `29_settings_about.png`、`30_settings_about_update.png`；v1.0.1 版本号随程序常量动态显示 |
 | S-09 | 浅色主题可读性 | 侧栏、卡片、复选框、滚动条、关闭按钮在浅色下清晰 | 通过 | 上述全部设置截图 |
 
 ### 2.6 自动更新
@@ -114,7 +115,7 @@
 | U-03 | 下载失败自动重试 / 回退 | 显示 Gitee / GitHub 各自失败原因与重试按钮 | 通过 | `33_update_failed.png` |
 | U-04 | 检查顺序 | Gitee API → GitHub API → latest.json | 通过 | `.build/test_updater_logic.py`：`CHECK_ORDER ['gitee','github'] => 1.1.0 from github` |
 | U-05 | 下载优先级与回退 | 始终先 Gitee；Gitee 404 或 SHA-256 不一致时自动切 GitHub，成功后校验大小与 SHA-256 | 通过 | `.build/test_updater_logic.py`：`DOWNLOAD_ORDER ['gitee','github'] size 150000 sha_ok True`；`SHA_FALLBACK_ORDER ['gitee','github'] final_ok True`；`ALL_UPDATER_TESTS_PASSED` |
-| U-06 | 静默更新参数 | 下载后调用安装器 `/S /UPDATE=1`，安装器结束旧进程、覆盖安装并重启 | 通过（脚本级） | `updater.launch_installer_for_update` 与 `packaging/installer.nsi` `.onInit` 逻辑；真实 Windows 端到端升级尚未实机验证，见第 4 节 |
+| U-06 | 静默更新参数 | 下载后调用安装器 `/S /UPDATE=1`，安装器结束旧进程、覆盖安装并重启 | 通过（脚本级） | `updater.launch_installer_for_update` 与 `packaging/installer.nsi` `.onInit` 逻辑；v1.0.0 → v1.0.1 覆盖安装已实测（W-03），`/UPDATE=1` 自动更新链路待后续版本发布时复测 |
 
 ## 3. 本轮改版专项验证
 
@@ -138,26 +139,35 @@
    - `python3 -m compileall -q zero_player` 退出码 0。
    - 音频、视频、设置、更新、快捷弹层全流程探针均正常退出（exit code 0），无崩溃、无未捕获异常。
 
-## 4. Windows 构建与安装验证
+## 4. Windows 构建与真机验证
 
-> 日期：2026-12-27。Windows 产物在 Linux 构建机（Wine 6.0.3 前缀 + Windows Python 3.11.9 + PyInstaller 6.16.0 + NSIS 3.08）生成。
+### 4.1 v1.0.0 问题复现（2026-12-27 构建产物）
+
+- 在真实 Windows 11 上安装 `ZeroPlayer_v1.0.0_Setup.exe` 后，程序能够启动并显示主界面，但打开任意音频 / 视频时只显示黑色内容区，并提示播放内核无法加载。
+- 根因：Windows 安装版把 `libmpv-2.dll` 放在 `_internal\mpv\`，而 `MpvAPI.load()` 的 Windows 候选路径只覆盖了 `安装目录\mpv\` 与 `vendor\mpv-lib\`，漏掉 PyInstaller onedir 的 `_internal\mpv\`，因此 `ctypes.CDLL` 从未尝试正确路径。
+
+### 4.2 v1.0.1 修复与 Windows 11 真机实测
+
+> 日期：2027-01-01。构建环境：本机 Windows 11 64 位，Windows Python 3.12.10，PySide6 6.12.1，PyInstaller 6.22.3，NSIS 3.08。
 
 | 编号 | 测试项 | 结果 | 依据 / 说明 |
 | --- | --- | --- | --- |
-| W-01 | Windows onedir 打包 | 通过（构建） | `python.exe -m PyInstaller packaging/zero_player.spec --noconfirm` 退出码 0；产物 `dist/ZeroPlayer/` 共 291 个文件、约 343 MB，包含 `ZeroPlayer.exe`、`_internal/mpv/libmpv-2.dll`、`_internal/PySide6/plugins/platforms/qwindows.dll`、`_internal/assets` |
-| W-02 | NSIS 安装包编译 | 通过（编译） | `makensis installer.nsi` 退出码 0；`dist/ZeroPlayer_v1.0.0_Setup.exe`，大小 95,494,819 字节（约 91.1 MB），SHA-256 `6730560fd636d42e3f576b7b1505491b8f93d374f3f56b018678f7dc25870e42` |
-| W-03 | 安装包载荷一致性 | 通过 | 用 `7z x` 解包安装器（排除 `$PLUGINSDIR`），与 `dist/ZeroPlayer` 逐一对比 291 个文件的相对路径与字节大小，结果 `payload_match True` |
-| W-04 | Windows 可执行文件启动 | 未通过（Wine 兼容性受限） | 在 Wine 6.0.3 / Windows 10 前缀下：伪终端启动可越过引导并创建 `logs/zero_player.log`；进入 Qt 6.8 窗口初始化时崩溃：`Unhandled page fault on read access to 0x240000001`，回溯栈为 `KERNELBASE.dll → Qt6Gui.dll → qwindows.dll`（`.build/win_final_4.png`、`.build/win_final_11.png`）。对照实验：同一 Windows Python 3.11 + PySide6 6.8.3 运行最小 `QApplication([])` 复现完全相同页错误，最小 PyInstaller 示例程序则正常。因此该崩溃由 Wine 6 与 Qt 6.8 不兼容引起，未能证明真实 Windows 10/11 上的窗口显示与播放表现 |
-| W-05 | NSIS 静默安装 / 卸载 / 更新 | 未执行（环境缺少 wine32） | NSIS 安装器为 32 位 PE（Windows 10/11 64 位通过 WoW64 原生支持），而测试容器仅有 wine64，`wine64 Setup.exe /S` 报 `it looks like wine32 is missing`，无法安装或卸载。安装目录结构、快捷方式、卸载项与 `/UPDATE=1` 逻辑仅完成脚本编译级检查，需在真实 Windows 10/11 上复测 |
-| W-06 | 真实 Windows 10/11 实机验收 | 未进行 | 当前环境没有实体 Windows 设备与 GPU；硬解、HDR 输出、系统文件关联、SmartScreen 与端到端自动更新需在 Windows 真机确认 |
+| W-01 | Windows onedir 打包 | 通过 | `python -m PyInstaller packaging\zero_player.spec --noconfirm --clean` 退出码 0；`dist\ZeroPlayer\` 共 225 个文件、335.4 MB；内置 `_internal\mpv\libmpv-2.dll`（123,267,584 字节）与 `_internal\PySide6\plugins\platforms\qwindows.dll` |
+| W-02 | NSIS 安装包编译 | 通过 | `makensis installer.nsi` 退出码 0；`dist\ZeroPlayer_v1.0.1_Setup.exe` 大小 94,261,253 字节（约 89.9 MiB），SHA-256 `a6fa6c6d3f3021024c29cb380b1edda09776636ea372a79bff586fb13ebc2dac` |
+| W-03 | 覆盖安装（v1.0.0 → v1.0.1） | 通过 | 在已安装 v1.0.0 的 Windows 11 上执行 `ZeroPlayer_v1.0.1_Setup.exe /S`，安装器退出码 0；`C:\Program Files\Zero Player\ZeroPlayer.exe` 的 `FileVersion` 与 `ProductVersion` 均为 `1.0.1.0`，安装后自动启动新版本 |
+| W-04 | 播放内核路径加载 | 通过 | `%APPDATA%\ZeroPlayer\logs\zero_player.log` 记录 `libmpv 播放内核已加载：C:\Program Files\Zero Player\_internal\mpv\libmpv-2.dll`；`MpvAPI.load()` 优先命中 `_internal\mpv\libmpv-2.dll` 并保持 `os.add_dll_directory()` 句柄 |
+| W-05 | 音频播放 | 通过 | 通过已安装程序打开 `samples\audio\星海回声.mp3` 与 `雨落长街.flac`：音频正常播放（WASAPI 输出），左侧封面、歌名 / 歌手 / 专辑 / 年份 / 采样率与右侧 LRC 滚动歌词正常显示；截图 `windows_v1.0.1/02_audio_windows_v1.0.1.png` |
+| W-06 | 视频播放与字幕 | 通过 | 打开 `星海漫游 EP01 启航.mp4`：画面、外挂 SRT 字幕、顶部片名与清晰度徽标正常，底部控制栏自动隐藏并可随鼠标移动唤出（时间轴、快退 15s / 快进 30s、上一集 / 下一集、画面、倍速、选集、截图按钮均可见）；截图 `windows_v1.0.1/03_video_windows_v1.0.1.png`、`04_video_controls_windows_v1.0.1.png` |
+| W-07 | 4K 120fps 与 HDR10 样片 | 通过（可播放） | 已安装 v1.0.1 打开 `4K 120fps 超清测试片.mp4` 与 `HEVC 10bit HDR10 测试片.mp4`，进程保持运行且窗口响应；当前虚拟化测试环境中 libmpv 未启用硬件解码驱动，实际硬解与 HDR 屏幕输出取决于用户显卡与驱动 |
+| W-08 | 安装 / 卸载脚本 | 部分验证 | 覆盖安装与自动启动已实测；卸载与 `/UPDATE=1` 自动更新链路沿用同一 NSIS 脚本，后续版本发布后复测 |
 
-**结论**：Windows 安装包与目录版载荷已成功构建且内容一致，哈希固定；但受 Wine 6 + Qt 6.8 兼容性及缺少实体 Windows 的限制，Windows 实机运行、安装/卸载与自动更新端到端流程尚未验收。交付说明与 Release 中需明确此项限制，不应把 Linux 源码测试结果当作 Windows 真机测试结果。
+**结论**：v1.0.1 已解决 v1.0.0 安装版“播放内核未能加载”的阻断问题，并在 Windows 11 真机上完成覆盖安装、音频、视频、字幕与 4K/HDR 样片打开验证。
 
 ## 5. 已知限制
 
-1. **无实体 Windows 10/11 真机**：功能自动化测试在 Linux Xvfb 下以源码运行；Windows 包已构建并通过解包载荷一致性校验，但 Wine 6 + Qt 6.8 窗口初始化崩溃、且测试容器缺 wine32 无法执行安装器，因此 Windows 上的界面显示、安装 / 卸载、文件关联、硬解、4K 120fps 帧率、HDR 与杜比视界输出均未在真实 Windows 10/11 实测，请在真机按第 4 节复测。
+1. **硬件解码与 HDR 输出依赖实机 GPU**：本次 Windows 11 真机测试环境未能加载 d3d11va / DXVA2 / CUDA 等硬解驱动，4K 120fps 与 HDR10 样片以软件解码方式验证可播放；独立显卡或核显驱动正常时的硬解表现与 HDR 屏幕观感需以用户实机为准。
 2. **杜比视界**：已提供检测与色调映射开关，并由 libmpv / libplacebo 支持；测试素材中没有真实的杜比视界 Profile 5/8 片源，因此未做杜比视界片源实测。
 3. **无商业代码签名**：首次运行可能触发 Windows SmartScreen 未知发布者提示。
-4. **无 5.1 / 7.1 实体声卡**：音频使用 `AO=null` 与软件渲染验证标签、歌词、均衡器控件和设置写入，未验证真实多声道输出与不同声卡设备切换。
-5. **更新弹窗截图使用模拟发布数据**：用于展示 v1.1.0 发现 / 下载 / 失败界面，不代表已有 v1.1.0 发布包；实际 v1.0.0 更新链路会在后续版本发布后触发。
+4. **文件关联默认应用**：程序会注册 120 种扩展名与 `ZeroPlayer.<ext>` ProgID，但 Windows 10/11 的默认应用仍可能需要用户在“打开方式 → 始终使用”中确认一次。
+5. **更新弹窗界面使用模拟发布数据**：`31`–`33` 号截图用于展示 v1.1.0 发现 / 下载 / 失败界面；真实双源更新接口与 Gitee 下载链路已另行实测，v1.0.1 发布后可由 v1.0.0 客户端触发新版提示。
 6. **内置 libmpv 许可**：mpv 官方 Windows 构建通常为 GPL 许可；如用于商业闭源分发，请先根据 `THIRD_PARTY_NOTICES.md` 复核许可义务。

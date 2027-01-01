@@ -8,23 +8,39 @@
 
 <br clear="all">
 
-- 最新版本：**v1.0.0**（2026-12-27）
-- 安装包：`ZeroPlayer_v1.0.0_Setup.exe`
+- 最新版本：**v1.0.1**（2027-01-01）
+- 安装包：`ZeroPlayer_v1.0.1_Setup.exe`
 - 仓库地址：Gitee <https://gitee.com/zeroapp/zero-player> · GitHub <https://github.com/doubao30/zero-player>
 - 联系邮箱：z18126222832@iCloud.com
 
 ## 下载与安装
 
-前往 Release 页面下载 `ZeroPlayer_v1.0.0_Setup.exe`：
+前往 Release 页面下载 `ZeroPlayer_v1.0.1_Setup.exe`：
 
-- Gitee：<https://gitee.com/zeroapp/zero-player/releases/download/v1.0.0/ZeroPlayer_v1.0.0_Setup.exe>
-- GitHub：<https://github.com/doubao30/zero-player/releases/download/v1.0.0/ZeroPlayer_v1.0.0_Setup.exe>
+- Gitee：<https://gitee.com/zeroapp/zero-player/releases/download/v1.0.1/ZeroPlayer_v1.0.1_Setup.exe>
+- GitHub：<https://github.com/doubao30/zero-player/releases/download/v1.0.1/ZeroPlayer_v1.0.1_Setup.exe>
 
-双击安装包，按向导完成安装。默认安装到 `C:\Program Files\Zero Player`，创建桌面与开始菜单快捷方式。仅支持 Windows 10 / 11 64 位，不提供便携版或其他系统版本。安装包暂未进行商业代码签名，SmartScreen 提示时请选择“更多信息 → 仍要运行”。
+双击安装包，按向导完成安装；从 v1.0.0 升级时直接覆盖安装即可，个人媒体库与设置会保留。默认安装到 `C:\Program Files\Zero Player`，创建桌面与开始菜单快捷方式。仅支持 Windows 10 / 11 64 位，不提供便携版或其他系统版本。安装包暂未进行商业代码签名，SmartScreen 提示时请选择“更多信息 → 仍要运行”。
+
+> v1.0.1 修复了 Windows 安装版找不到内置 `_internal\mpv\libmpv-2.dll` 导致提示“播放内核未能加载”的问题。
 
 ## 界面预览
 
-所有截图均由实际运行的 Zero Player（Linux Xvfb 自动化环境，1360×860 窗口）截取，完整合集见 [`docs/screenshots/`](docs/screenshots/)。
+所有截图均由实际运行的 Zero Player 截取，完整合集见 [`docs/screenshots/`](docs/screenshots/)。
+
+### Windows 11 真机实测（v1.0.1）
+
+以下为 v1.0.1 安装版在 Windows 11 真机上的实际运行截图（当前系统为深色模式，界面自动跟随）：
+
+| Windows 真机主界面 | Windows 真机音频播放 |
+| --- | --- |
+| ![Windows 主界面](docs/screenshots/windows_v1.0.1/01_home_windows_v1.0.1.png) | ![Windows 音频播放](docs/screenshots/windows_v1.0.1/02_audio_windows_v1.0.1.png) |
+
+| Windows 真机视频播放（外挂字幕） | Windows 真机视频控制栏 |
+| --- | --- |
+| ![Windows 视频播放](docs/screenshots/windows_v1.0.1/03_video_windows_v1.0.1.png) | ![Windows 视频控制栏](docs/screenshots/windows_v1.0.1/04_video_controls_windows_v1.0.1.png) |
+
+### Linux 自动化测试截图（浅色主题）
 
 | 主界面（简约浅色 · 有内容） | 主界面（空） |
 | --- | --- |
@@ -176,7 +192,7 @@ makensis packaging\installer.nsi
 ```
 
 - PyInstaller 生成 `dist\ZeroPlayer\`（onedir，入口 `main.py`，内置 `assets/` 与 `mpv\libmpv-2.dll`）。
-- NSIS 生成 `dist\ZeroPlayer_v1.0.0_Setup.exe`；脚本支持静默安装 `/S` 与自动更新模式 `/S /UPDATE=1`。
+- NSIS 生成 `dist\ZeroPlayer_v1.0.1_Setup.exe`；脚本支持静默安装 `/S` 与自动更新模式 `/S /UPDATE=1`。
 - 版本号与版本资源需同步更新：`zero_player/__init__.py`、`packaging/version_info.txt`、`packaging/installer.nsi`、`CHANGELOG.md`、`README.md` 与 Release 说明。
 
 ### 目录结构
@@ -201,12 +217,13 @@ docs/                   测试报告与界面截图
 ## 测试与验证
 
 - 在 Linux 无头 Xvfb 环境（1440×900，libmpv 系统库）完成自动化端到端测试：主页、音频标签 / 封面 / 双语歌词、视频 4K 120fps / HDR10、字幕自动加载、时间轴悬停缩略图与歌词、画面比例实时生效、视频续播与音频不记进度、快捷调节弹层模式区分、设置五页、更新弹窗状态等。
-- Windows 安装包由 PyInstaller（Windows Python 3.11.9，Wine 构建环境）与 NSIS 生成；已通过安装包解包载荷一致性校验。受测试容器缺少 wine32 及 Wine 6 与 Qt 6.8 不兼容影响，Windows 实机运行、安装 / 卸载与端到端更新尚未验证，请在真实 Windows 10 / 11 上复测。
+- **Windows 11 真机验证（v1.0.1）**：本机 Windows Python 3.12.10 + PySide6 6.12.1 + PyInstaller 6.22.3 + NSIS 3.08 构建；实测覆盖安装 v1.0.0 → v1.0.1 退出码 0，日志确认从 `C:\Program Files\Zero Player\_internal\mpv\libmpv-2.dll` 成功加载播放内核；MP3 音频（封面、滚动歌词）与 H.264 视频（外挂字幕）正常播放，控制栏可唤出并自动隐藏；4K 120fps 与 HEVC 10bit HDR10 样片可正常打开并保持响应。真机截图见 [`docs/screenshots/windows_v1.0.1/`](docs/screenshots/windows_v1.0.1/)。
+- 硬件解码驱动在本次虚拟化测试环境中未能启用，实际硬解与 HDR 屏幕输出仍取决于用户的 Windows 显卡与驱动环境。
 - 详细测试项目、结果与已知限制见 [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md)。
 
 ## 版本与更新日志
 
-- 当前版本：**v1.0.0**（2026-12-27）
+- 当前版本：**v1.0.1**（2027-01-01）
 - 完整更新内容见 [`CHANGELOG.md`](CHANGELOG.md)
 - Release 页面说明：<https://gitee.com/zeroapp/zero-player/releases> · <https://github.com/doubao30/zero-player/releases>
 

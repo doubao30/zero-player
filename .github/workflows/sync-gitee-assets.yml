@@ -1,4 +1,4 @@
-name: Sync v1.2.0 assets from Gitee
+name: Sync v1.3.0 assets from Gitee
 
 on:
   workflow_dispatch:
@@ -15,11 +15,11 @@ jobs:
     if: github.repository == 'doubao30/zero-player'
     runs-on: ubuntu-latest
     env:
-      RELEASE_TAG: v1.2.0
+      RELEASE_TAG: v1.3.0
       GITEE_BASE: https://gitee.com/zeroapp/zero-player
-      CDN_SRC: https://aka.doubaocdn.com/s/qKpeZsdUi0
-      CDN_SETUP: https://aka.doubaocdn.com/s/pBkYNUYnlQ
-      CDN_LATEST: https://aka.doubaocdn.com/s/PQENdy0bKU
+      CDN_SRC: https://aka.doubaocdn.com/s/SyWzKVUerG
+      CDN_SETUP: https://aka.doubaocdn.com/s/4KltNk4FG8
+      CDN_LATEST: https://aka.doubaocdn.com/s/nkTvlpVMXr
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +29,7 @@ jobs:
           ok=0
           for attempt in 1 2; do
             if curl -fL --connect-timeout 15 --max-time 240 -A 'Mozilla/5.0' -o /tmp/zp-src.zip \
-              "$GITEE_BASE/releases/download/${RELEASE_TAG}/ZeroPlayer_v1.2.0_Source.zip"; then
+              "$GITEE_BASE/releases/download/${RELEASE_TAG}/ZeroPlayer_v1.3.0_Source.zip"; then
               ok=1; break
             fi
             sleep 5
@@ -51,7 +51,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "chore: sync complete v1.2.0 source, assets and screenshots from Gitee"
+            git commit -m "chore: sync complete v1.3.0 source, assets and screenshots from Gitee"
             git push origin HEAD
           fi
 
@@ -74,25 +74,26 @@ jobs:
               curl -fL --retry 3 --connect-timeout 20 --max-time 600 -A 'Mozilla/5.0' -o "release-assets/$f" "$fallback"
             fi
           }
-          fetch_asset ZeroPlayer_v1.2.0_Setup.exe "$CDN_SETUP"
-          fetch_asset ZeroPlayer_v1.2.0_Source.zip "$CDN_SRC"
+          fetch_asset ZeroPlayer_v1.3.0_Setup.exe "$CDN_SETUP"
+          fetch_asset ZeroPlayer_v1.3.0_Source.zip "$CDN_SRC"
           fetch_asset latest.json "$CDN_LATEST"
           ls -lh release-assets
-          echo "b4665c562e33b847e3a22e64c2ba67f3c368e570c7adaf49d42b8f74eecf3d38  release-assets/ZeroPlayer_v1.2.0_Setup.exe" | sha256sum -c -
-          echo "1444c40c06d0884bc1b16a9e2f8f264a181172400617ac66eb1daa2aed81bc7b  release-assets/ZeroPlayer_v1.2.0_Source.zip" | sha256sum -c -
+          echo "484b8bcbeccb37c5f26becac47d9aa3d0dbbebc9ee8c5709e3a8231267ac7ebd  release-assets/ZeroPlayer_v1.3.0_Setup.exe" | sha256sum -c -
+          echo "89c13c519762530d337106e5e629a69109a4c3adac911806c39c77b594e9d70b  release-assets/ZeroPlayer_v1.3.0_Source.zip" | sha256sum -c -
+          echo "1085c07d2f14a5e6ceed41b22bb81d0b55828941fbad9c983647bc073795b1c3  release-assets/latest.json" | sha256sum -c -
 
-      - name: Create or update GitHub Release v1.2.0
+      - name: Create or update GitHub Release v1.3.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          NOTES="docs/RELEASE_NOTES_v1.2.0.md"
+          NOTES="docs/RELEASE_NOTES_v1.3.0.md"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release edit "$RELEASE_TAG" --title "Zero Player v1.2.0" --notes-file "$NOTES"
+            gh release edit "$RELEASE_TAG" --title "Zero Player v1.3.0" --notes-file "$NOTES"
           else
-            gh release create "$RELEASE_TAG" --title "Zero Player v1.2.0" --notes-file "$NOTES" --target "$(git rev-parse HEAD)"
+            gh release create "$RELEASE_TAG" --title "Zero Player v1.3.0" --notes-file "$NOTES" --target "$(git rev-parse HEAD)"
           fi
           gh release upload "$RELEASE_TAG" \
-            release-assets/ZeroPlayer_v1.2.0_Setup.exe \
-            release-assets/ZeroPlayer_v1.2.0_Source.zip \
+            release-assets/ZeroPlayer_v1.3.0_Setup.exe \
+            release-assets/ZeroPlayer_v1.3.0_Source.zip \
             release-assets/latest.json --clobber

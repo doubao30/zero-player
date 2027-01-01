@@ -17,6 +17,9 @@ jobs:
     env:
       RELEASE_TAG: v1.2.0
       GITEE_BASE: https://gitee.com/zeroapp/zero-player
+      CDN_SRC: https://aka.doubaocdn.com/s/qKpeZsdUi0
+      CDN_SETUP: https://aka.doubaocdn.com/s/pBkYNUYnlQ
+      CDN_LATEST: https://aka.doubaocdn.com/s/PQENdy0bKU
     steps:
       - uses: actions/checkout@v4
 
@@ -24,14 +27,17 @@ jobs:
         run: |
           set -euo pipefail
           ok=0
-          for attempt in 1 2 3 4; do
-            if curl -fL --retry 3 --connect-timeout 20 -o /tmp/zp-src.zip \
+          for attempt in 1 2; do
+            if curl -fL --connect-timeout 15 --max-time 240 -A 'Mozilla/5.0' -o /tmp/zp-src.zip \
               "$GITEE_BASE/releases/download/${RELEASE_TAG}/ZeroPlayer_v1.2.0_Source.zip"; then
               ok=1; break
             fi
             sleep 5
           done
-          test "$ok" = 1
+          if [ "$ok" != 1 ]; then
+            echo "Gitee unavailable from runner, using CDN fallback"
+            curl -fL --retry 3 --connect-timeout 20 --max-time 600 -A 'Mozilla/5.0' -o /tmp/zp-src.zip "$CDN_SRC"
+          fi
           rm -rf /tmp/zp-src && mkdir -p /tmp/zp-src
           unzip -q /tmp/zp-src.zip -d /tmp/zp-src
           test -f /tmp/zp-src/main.py
@@ -54,18 +60,26 @@ jobs:
           set -euo pipefail
           mkdir -p release-assets
           base="$GITEE_BASE/releases/download/${RELEASE_TAG}"
-          for f in ZeroPlayer_v1.2.0_Setup.exe ZeroPlayer_v1.2.0_Source.zip latest.json; do
+          fetch_asset() {
+            f="$1"; fallback="$2"
             ok=0
-            for attempt in 1 2 3 4; do
-              if curl -fL --retry 3 --connect-timeout 20 -o "release-assets/$f" "$base/$f"; then
+            for attempt in 1 2; do
+              if curl -fL --connect-timeout 15 --max-time 300 -A 'Mozilla/5.0' -o "release-assets/$f" "$base/$f"; then
                 ok=1; break
               fi
               sleep 5
             done
-            test "$ok" = 1
-          done
+            if [ "$ok" != 1 ]; then
+              echo "Gitee unavailable for $f, using CDN fallback"
+              curl -fL --retry 3 --connect-timeout 20 --max-time 600 -A 'Mozilla/5.0' -o "release-assets/$f" "$fallback"
+            fi
+          }
+          fetch_asset ZeroPlayer_v1.2.0_Setup.exe "$CDN_SETUP"
+          fetch_asset ZeroPlayer_v1.2.0_Source.zip "$CDN_SRC"
+          fetch_asset latest.json "$CDN_LATEST"
           ls -lh release-assets
           echo "b4665c562e33b847e3a22e64c2ba67f3c368e570c7adaf49d42b8f74eecf3d38  release-assets/ZeroPlayer_v1.2.0_Setup.exe" | sha256sum -c -
+          echo "1444c40c06d0884bc1b16a9e2f8f264a181172400617ac66eb1daa2aed81bc7b  release-assets/ZeroPlayer_v1.2.0_Source.zip" | sha256sum -c -
 
       - name: Create or update GitHub Release v1.2.0
         env:

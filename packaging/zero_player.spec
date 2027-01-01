@@ -26,6 +26,14 @@ hiddenimports = collect_submodules('zero_player') + [
     'mutagen.oggvorbis',
     'mutagen.wave',
     'requests',
+    'winrt',
+    'winrt.runtime',
+    'winrt.windows.foundation',
+    'winrt.windows.media',
+    'winrt.windows.media.core',
+    'winrt.windows.media.playback',
+    'winrt.windows.storage.streams',
+    'winrt.windows.media.control',
 ]
 
 excludes = [

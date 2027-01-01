@@ -25,8 +25,9 @@ from ..media import (AudioInfo, dominant_colors, extract_video_image, find_video
 from ..mpv_lib import MpvLibController, format_speed, sub_pos_from_margin
 from ..paths import resolve_screenshot_dir
 from ..playmode import normalize_play_mode, play_mode_label
+from ..windows_integration import WindowsTaskbar
 from . import icons, theme
-from .player_popups import (AdjustPopup, PlayModePopup, PlaylistPopup, SpeedPopup, position_popup_above)
+from .player_popups import (AdjustPopup, PlayModePopup, PlaylistPopup, SpeedPopup, VolumePopup, position_popup_above)
 from .player_widgets import (AudioView, ControlBar, PlayerTopBar, ScreenshotSideButton, TimelinePreview,
                              VideoSurface)
 from .widgets import Toast
@@ -64,6 +65,7 @@ class PlayerView(QWidget):
     libraryChanged = Signal()
     coverGenerated = Signal(str, str)
     thumbnailReady = Signal(int, float, bytes)
+    taskbarCoverReady = Signal(str, bytes)
 
     def __init__(self, data: AppData, library: Library, parent: QWidget | None = None):
         super().__init__(parent)
@@ -154,7 +156,7 @@ class PlayerView(QWidget):
         self._hide_timer.setInterval(2800)
         self._hide_timer.timeout.connect(self._try_hide_controls)
         self._tick_timer = QTimer(self)
-        self._tick_timer.setInterval(80)
+        self._tick_timer.setInterval(16)
         self._tick_timer.timeout.connect(self._on_tick)
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -165,6 +167,9 @@ class PlayerView(QWidget):
         self._install_shortcuts()
         self.coverGenerated.connect(self._on_cover_generated)
         self.thumbnailReady.connect(self._on_thumbnail_ready)
+        self.taskbar = WindowsTaskbar(self)
+        self.taskbar.commandRequested.connect(self._on_taskbar_command, Qt.ConnectionType.QueuedConnection)
+        self.taskbarCoverReady.connect(self._on_taskbar_cover_ready)
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
@@ -204,11 +209,14 @@ class PlayerView(QWidget):
         bar.modeClicked.connect(self.open_play_mode_popup)
         bar.playlistClicked.connect(self.open_playlist_popup)
         bar.settingsClicked.connect(self._request_settings)
+        bar.volumeClicked.connect(self._on_volume_button_clicked)
         try:
-            from ..playmode import normalize_play_mode
+            bar.set_volume_state(int(round(float(self.settings.get("volume", 100)))), False)
             bar.set_play_mode(normalize_play_mode(self.settings.get("play_mode")))
         except Exception:
             pass
+        c.muteChanged.connect(self._on_mute_changed)
+        c.volumeChanged.connect(self._on_controller_volume_changed)
         tl = bar.timeline
         tl.hoverTime.connect(self._on_timeline_hover)
         tl.hoverLeft.connect(self._on_timeline_hover_left)
@@ -536,12 +544,9 @@ class PlayerView(QWidget):
                     meta_parts.append(tech)
                 if info.format:
                     meta_parts.append(info.format.upper())
-                badge = ""
-                if lyrics and lyrics.lines:
-                    badge = "内嵌歌词" if lyrics.source == "embedded" else ("LRC 同步" if lyrics.synced else "逐行歌词")
                 self.audio_view.set_now_playing(
                     title=title, artist=info.artist, album=info.album, meta="  ·  ".join(meta_parts),
-                    cover=pm if not pm.isNull() else None, colors=colors, lyrics=lyrics, lyrics_badge=badge,
+                    cover=pm if not pm.isNull() else None, colors=colors, lyrics=lyrics,
                 )
                 if lyrics and lyrics.lines and lyrics.synced:
                     self.audio_view.set_time(0.0)
@@ -557,6 +562,10 @@ class PlayerView(QWidget):
                 if not rec.get("cover") and cover_path:
                     self.library.update_cover(target, "audio", cover_path, save=True)
                     rec["cover"] = cover_path
+                self._taskbar_attach_and_publish(
+                    kind="audio", title=title, artist=info.artist, album=info.album,
+                    cover_path=cover_path or rec.get("cover") or "", duration=self._duration,
+                )
             else:
                 vinfo = probe_video(target)
                 self._video_info = vinfo
@@ -599,6 +608,15 @@ class PlayerView(QWidget):
                 if vinfo.duration and vinfo.duration > 0:
                     self._duration = float(vinfo.duration)
                 self.top_bar.set_media(self._top_title, self._top_badge)
+                cover_for_taskbar = str(rec.get("cover") or old_cover or "")
+                self._taskbar_attach_and_publish(
+                    kind="video", title=title, artist=self._top_badge or "本地视频", album="Zero Player",
+                    cover_path=cover_for_taskbar, duration=self._duration,
+                )
+                if not cover_for_taskbar or not Path(cover_for_taskbar).is_file():
+                    threading.Thread(
+                        target=self._taskbar_video_cover_worker, args=(target, 0.0), daemon=True
+                    ).start()
         except Exception as exc:
             self._top_title = Path(target).stem
             self._top_badge = Path(target).suffix.lstrip(".").upper()
@@ -634,9 +652,18 @@ class PlayerView(QWidget):
             if sp > 1.0 and (dur_guess <= 0 or sp < dur_guess - 2.0):
                 resume_pos = sp
         self._pending_resume = resume_pos if resume_pos > 1.0 else 0.0
+        try:
+            self.control_bar.set_volume_state(int(round(float(self.settings.get("volume", 100)))), False)
+        except Exception:
+            pass
         ok = self.controller.load(target, start=resume_pos, pause=not autoplay)
         if not ok:
             self._on_error("无法打开该文件")
+        try:
+            self.taskbar.set_playing(not self.controller.is_paused() and autoplay)
+            self.taskbar.update_position(resume_pos, self._duration, force=True)
+        except Exception:
+            pass
         self._tick_timer.start()
         self._raise_overlays()
         self._hide_timer.stop()
@@ -700,6 +727,10 @@ class PlayerView(QWidget):
             self.show_toast(f"已从 {format_time(self._pending_resume)} 继续播放", "info", 2200, bottom=150)
             self._pending_resume = 0.0
         self.control_bar.set_times(self._time_pos, self._duration)
+        try:
+            self.taskbar.update_position(self._time_pos, self._duration, force=True)
+        except Exception:
+            pass
         self._on_tracks_changed()
         # 打开时默认自动隐藏（视频/音频一致；可在设置里调整窗口模式行为）
         if bool(self.settings.get("auto_hide_controls", True)) or self._fullscreen:
@@ -714,6 +745,10 @@ class PlayerView(QWidget):
 
     def _on_pause_changed(self, paused: bool) -> None:
         self.control_bar.set_playing(not paused)
+        try:
+            self.taskbar.set_playing(not paused)
+        except Exception:
+            pass
         if not self._active:
             return
         if paused:
@@ -791,6 +826,10 @@ class PlayerView(QWidget):
             self._hide_timer.stop()
             self.control_bar.set_playing(False)
             self._set_controls_visible(True)
+            try:
+                self.taskbar.set_playing(False)
+            except Exception:
+                pass
         else:
             self._hide_timer.stop()
             self._set_controls_visible(True)
@@ -909,6 +948,10 @@ class PlayerView(QWidget):
         self.control_bar.set_times(self._time_pos, self._duration)
         if self._kind == "audio":
             self.audio_view.set_time(self._time_pos)
+        try:
+            self.taskbar.update_position(self._time_pos, self._duration, force=True)
+        except Exception:
+            pass
         if self._controls_visible:
             self._reset_hide_timer()
 
@@ -917,8 +960,11 @@ class PlayerView(QWidget):
             return
         cur = float(self.controller.cached.get("volume") or self.settings.get("volume", 100))
         new = float(max(0, min(100, int(round(cur + delta)))))
+        if bool(self.controller.cached.get("mute")):
+            self.controller.set_mute(False)
         self.controller.set_volume(new)
         self.settings["volume"] = int(new)
+        self.control_bar.set_volume_state(int(new), False)
         self._schedule_save()
         self.show_toast(f"音量 {int(new)}%", "info", 1100, bottom=150)
 
@@ -927,7 +973,54 @@ class PlayerView(QWidget):
             return
         new = not bool(self.controller.cached.get("mute"))
         self.controller.set_mute(new)
+        self.control_bar.set_muted(new)
         self.show_toast("已静音" if new else "已取消静音", "info", 1100, bottom=150)
+
+    def _on_volume_button_clicked(self) -> None:
+        """触屏友好交互：点击静音并弹出滑块，再次点击取消静音。"""
+        if not self._active:
+            return
+        muted = bool(self.controller.cached.get("mute"))
+        if muted:
+            self.controller.set_mute(False)
+            self.control_bar.set_muted(False)
+            if isinstance(self._open_popup, VolumePopup):
+                self._close_open_popup()
+            self.show_toast("已取消静音", "info", 1100, bottom=150)
+            return
+        self.controller.set_mute(True)
+        self.control_bar.set_muted(True)
+        vol = int(round(float(self.controller.cached.get("volume") or self.settings.get("volume", 100))))
+        popup = VolumePopup(vol, self)
+        popup.volumeChanged.connect(self._on_volume_slider_changed)
+        self._open_popup_dialog(popup, self.control_bar.volume_btn)
+
+    def _on_volume_slider_changed(self, value: int) -> None:
+        if not self._active:
+            return
+        val = max(0, min(100, int(value)))
+        if bool(self.controller.cached.get("mute")):
+            self.controller.set_mute(False)
+            self.control_bar.set_muted(False)
+        self.controller.set_volume(float(val))
+        self.settings["volume"] = val
+        self.control_bar.set_volume_state(val, False)
+        self._schedule_save()
+
+    def _on_mute_changed(self, muted: bool) -> None:
+        try:
+            vol = int(round(float(self.controller.cached.get("volume") or self.settings.get("volume", 100))))
+            self.control_bar.set_volume_state(vol, bool(muted))
+        except Exception:
+            pass
+
+    def _on_controller_volume_changed(self, value: float) -> None:
+        try:
+            vol = int(round(float(value)))
+            muted = bool(self.controller.cached.get("mute"))
+            self.control_bar.set_volume_state(vol, muted)
+        except Exception:
+            pass
 
     def _on_surface_click(self) -> None:
         if not self._active or self._open_popup is not None:
@@ -973,6 +1066,10 @@ class PlayerView(QWidget):
         if self._kind == "audio":
             self.audio_view.set_time(cur)
         self._show_preview(cur)
+        try:
+            self.taskbar.update_position(cur, self._duration, force=True)
+        except Exception:
+            pass
         self._reset_hide_timer()
 
     # ------------------------------------------------------------------ timeline preview
@@ -1081,6 +1178,7 @@ class PlayerView(QWidget):
                 self.control_bar.set_times(pos, self._duration)
                 if self._kind == "audio":
                     self.audio_view.set_time(pos)
+                self.taskbar.update_position(pos, self._duration)
         except Exception:
             pass
 
@@ -1126,6 +1224,12 @@ class PlayerView(QWidget):
         self._close_open_popup()
         self.preview.hide()
         self._hide_timer.stop()
+        try:
+            popup._fit_anchor = anchor
+            if hasattr(popup, "_fit_to_current_page"):
+                popup._fit_to_current_page()
+        except Exception:
+            pass
         popup.setProperty("_positioned", True)
         position_popup_above(popup, anchor)
         self._track_popup(popup)
@@ -1480,7 +1584,7 @@ class PlayerView(QWidget):
             sub_menu.addAction("加载字幕文件…").triggered.connect(self._load_subtitle_dialog)
             act_shot = menu.addAction(icons.make_qicon("camera_play", theme.TEXT, 18), "截取当前画面\tS")
             act_shot.triggered.connect(self.take_screenshot)
-        adjust_label = "音频调节…" if self._kind == "audio" else "音画调节…"
+        adjust_label = "音频设置…" if self._kind == "audio" else "音画设置…"
         act_adjust = menu.addAction(icons.make_qicon("sliders", theme.TEXT, 18), adjust_label)
         act_adjust.triggered.connect(self.open_adjust_popup)
         menu.addSeparator()
@@ -1579,6 +1683,13 @@ class PlayerView(QWidget):
         # 音量与默认倍速是否被修改
         if float(old_settings.get("volume", 100)) != float(self.settings.get("volume", 100)):
             self.controller.set_volume(float(self.settings.get("volume", 100)))
+        try:
+            self.control_bar.set_volume_state(
+                int(round(float(self.settings.get("volume", 100)))),
+                bool(self.controller.cached.get("mute")),
+            )
+        except Exception:
+            pass
         if float(old_settings.get("default_speed", 1.0)) != float(self.settings.get("default_speed", 1.0)):
             self._set_speed(float(self.settings.get("default_speed", 1.0)))
         if new_settings.get("hwdec") != old_settings.get("hwdec"):
@@ -1589,6 +1700,64 @@ class PlayerView(QWidget):
         else:
             if not self.controller.is_paused():
                 self._set_controls_visible(True)
+
+    # ------------------------------------------------------------------ taskbar / SMTC
+    def _taskbar_attach_and_publish(self, *, kind: str, title: str, artist: str, album: str,
+                                    cover_path: str, duration: float) -> None:
+        try:
+            win = self.window()
+            self.taskbar.attach(int(win.winId()))
+            self.taskbar.set_media(
+                kind=kind, title=title, artist=artist, album=album,
+                cover_path=cover_path, duration=duration, playing=True,
+            )
+        except Exception:
+            pass
+
+    def _taskbar_video_cover_worker(self, path: str, pos: float) -> None:
+        try:
+            img = extract_video_image(path, max(0.0, float(pos)), max_width=512)
+            if img is not None:
+                buf = io.BytesIO()
+                img.convert("RGB").save(buf, "PNG")
+                self.taskbarCoverReady.emit(path, buf.getvalue())
+        except Exception:
+            pass
+
+    def _on_taskbar_cover_ready(self, path: str, data: bytes) -> None:
+        if self._active and path == self._current_path and data:
+            try:
+                self.taskbar.set_cover_bytes(data)
+            except Exception:
+                pass
+
+    def _on_taskbar_command(self, command: str) -> None:
+        if not self._active:
+            return
+        try:
+            if command == "play":
+                if self._ended:
+                    self.toggle_play()
+                else:
+                    self.controller.set_pause(False)
+            elif command == "pause":
+                self.controller.set_pause(True)
+            elif command == "toggle":
+                self.toggle_play()
+            elif command == "next":
+                self.next_media()
+            elif command == "previous":
+                self.prev_media()
+            elif command == "stop":
+                self.controller.stop()
+                self._ended = True
+                self.control_bar.set_playing(False)
+                self.taskbar.set_playing(False)
+            elif command.startswith("seek:"):
+                value = float(command.split(":", 1)[1])
+                self._on_timeline_seek(value)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ toast / home
     def show_toast(self, text: str, kind: str = "info", duration: int = 2600, bottom: int = 30) -> None:
@@ -1609,6 +1778,10 @@ class PlayerView(QWidget):
         self._active = False
         try:
             self.controller.stop()
+        except Exception:
+            pass
+        try:
+            self.taskbar.clear()
         except Exception:
             pass
         self._set_controls_visible(False, animate=False)
@@ -1635,6 +1808,10 @@ class PlayerView(QWidget):
                 pass
             try:
                 self.controller.shutdown()
+            except Exception:
+                pass
+            try:
+                self.taskbar.shutdown()
             except Exception:
                 pass
 

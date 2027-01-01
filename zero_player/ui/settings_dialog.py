@@ -64,7 +64,7 @@ class SideNavButton(QWidget):
             p.setBrush(QColor(theme.ACCENT))
             p.drawRoundedRect(QRectF(0, 11, 3.2, h - 22), 1.6, 1.6)
         elif self._hover:
-            p.fillPath(rounded_path(r, 11), QColor(theme.HOVER))
+            p.fillPath(rounded_path(r, 11), theme.qcolor(theme.HOVER))
         color = theme.ACCENT if self._selected else (theme.TEXT if self._hover else theme.TEXT_2)
         icons.paint_icon(p, self.icon, color, 18, h / 2 - 9, 18, 1.8)
         p.setFont(font(13, 600 if self._selected else 500))
@@ -80,10 +80,10 @@ class SettingsDialog(ModalDialog):
         ("通用", "启动行为、播放模式、截图保存位置与 Windows 文件关联"),
         ("均衡器", "五段均衡器：60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz，范围 −12 dB 至 +12 dB"),
         ("字幕", "自动加载策略、字体、颜色、字号、延迟、位置与描边"),
-        ("音频调节", "输出设备、声道与单声道合并、音量均衡、音量、延迟与默认倍速"),
+        ("音频调节", "输出设备、声道与单声道合并、音量均衡、音频延迟与默认倍速"),
         ("视频调节", "画面比例、硬件解码、画面亮度与色彩微调、HDR 与杜比视界色调映射"),
-        ("字幕重置", "弹幕 / 字幕重置（初始化）与音频、视频、均衡器快捷调节恢复默认"),
-        ("关于与更新", "版本信息、内核能力和双通道自动更新"),
+        ("字幕重置", "字幕重置（初始化）与音频、视频、均衡器快捷调节恢复默认"),
+        ("关于与更新", "版本信息、Windows 任务栏与系统媒体集成、内核能力和双通道自动更新"),
     ]
 
     def __init__(self, data: AppData, controller=None, parent: QWidget | None = None):
@@ -602,8 +602,7 @@ class SettingsDialog(ModalDialog):
     # ------------------------------------------------------------------ equalizer page
     def _build_equalizer_page(self) -> QWidget:
         page, lay = self._new_page()
-        c = self._card(lay, "五段均衡器", "60 Hz / 230 Hz / 910 Hz / 3.6 kHz / 14 kHz，范围 −12 dB 至 +12 dB；开启后实时处理音频。", "sliders")
-        c.addWidget(self._switch_row("eq_enabled", "启用均衡器", "开启后按下方五个频段的增益实时处理音频。"))
+        c = self._card(lay, "五段均衡器", "60 Hz / 230 Hz / 910 Hz / 3.6 kHz / 14 kHz，范围 −12 dB 至 +12 dB；均衡器默认开启，0 dB 时等同于原声。", "sliders")
         self._settings_eq = EqualizerWidget(self.data.settings.get("eq_bands"), self)
         self._settings_eq.setFixedHeight(176)
         self._settings_eq.bandsChanged.connect(self._on_eq_bands_changed)
@@ -626,7 +625,6 @@ class SettingsDialog(ModalDialog):
         return page
 
     def _reset_equalizer(self) -> None:
-        self.data.settings["eq_enabled"] = False
         self.data.settings["eq_bands"] = [0, 0, 0, 0, 0]
         self._saving_timer.start()
         self._reload_all()
@@ -659,7 +657,6 @@ class SettingsDialog(ModalDialog):
                 pass
         c.addWidget(self._switch_row("mono_mix", "单声道合并", "把立体声 / 多声道音频下混为单声道，适合单喇叭或外放。"))
         c.addWidget(self._switch_row("normalize_audio", "音量均衡", "使用 EBU R128 响度归一化，让不同歌曲的听感音量更一致。"))
-        c.addWidget(self._slider_row("volume", "默认音量", 0, 100, lambda v: f"{v}%"))
         c.addWidget(self._slider_row("audio_delay", "音频延迟", -50, 50, lambda v: f"{v / 10:+.1f} s", scale=10,
                                      desc="画面与声音不同步时微调；负值让声音提前，正值让声音延后。"))
 
@@ -811,12 +808,12 @@ class SettingsDialog(ModalDialog):
         self._reset_button(c, "重置字幕设置（初始化）", "subtitles",
                            "恢复：自动加载开、微软雅黑、字号 44px、白色字幕、黑色描边 2.4、底部边距 48px、字幕延迟 0.0s、字幕轨道自动。",
                            self._reset_subtitle_settings, primary=True)
-        c = self._card(lay, "快捷调节重置", "与播放页「音画调节 / 音频调节」弹层中的重置页保持一致。", "refresh")
+        c = self._card(lay, "快捷调节重置", "与播放页「音画设置 / 音频」弹层中的重置按钮保持一致。", "refresh")
         self._reset_button(c, "重置均衡器", "sliders",
-                           "关闭均衡器开关，并把 60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz 五个频段全部归零。",
+                           "把 60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz 五个频段全部归零（均衡器保持默认开启）。",
                            self._reset_equalizer_settings)
         self._reset_button(c, "重置音频调节", "volume",
-                           "恢复自动输出设备、单声道合并关闭、音量均衡关闭、默认音量 100%、音频延迟 0.0s、默认倍速 1.0×。",
+                           "恢复自动输出设备、单声道合并关闭、音量均衡关闭、音频延迟 0.0s、均衡器频段归零。",
                            self._reset_audio_settings)
         self._reset_button(c, "重置视频调节", "film",
                            "恢复原始画面比例、自动硬解、去隔行关闭、去色带开启、运动平滑关闭、HDR / 杜比视界色调映射开启、BT.2390、亮度 / 对比度 / 饱和度 / 伽马归零。",
@@ -858,11 +855,11 @@ class SettingsDialog(ModalDialog):
             "sub_outline", "sub_margin", "sub_delay", "sub_track")})
 
     def _reset_equalizer_settings(self) -> None:
-        self._apply_reset({"eq_enabled": False, "eq_bands": [0, 0, 0, 0, 0]})
+        self._apply_reset({"eq_bands": [0, 0, 0, 0, 0]})
 
     def _reset_audio_settings(self) -> None:
         self._apply_reset({k: DEFAULT_SETTINGS[k] for k in (
-            "audio_device", "mono_mix", "normalize_audio", "volume", "audio_delay", "default_speed")})
+            "audio_device", "mono_mix", "normalize_audio", "audio_delay", "default_speed", "eq_bands")})
 
     def _reset_video_settings(self) -> None:
         self._apply_reset({k: DEFAULT_SETTINGS[k] for k in (

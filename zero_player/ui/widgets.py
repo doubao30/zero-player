@@ -221,7 +221,7 @@ class IconButton(QWidget):
             if self._checkable and self._checked:
                 p.fillPath(bg_path, theme.qcolor(theme.ACCENT, 0.14))
             elif self._hover or self._down:
-                p.fillPath(bg_path, QColor(theme.HOVER_STRONG if self._down else self._hover_bg))
+                p.fillPath(bg_path, theme.qcolor(theme.HOVER_STRONG if self._down else self._hover_bg))
             icon_color = self._hover_color if (self._hover or self._down or (self._checkable and self._checked)) else self._color
             if self._dark_icon:
                 icon_color = "#0B1220"
@@ -803,7 +803,7 @@ class HoverTextButton(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         r = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
         if self._hover or self._down:
-            p.fillPath(rounded_path(r, 9), QColor(theme.HOVER_STRONG if self._down else theme.HOVER))
+            p.fillPath(rounded_path(r, 9), theme.qcolor(theme.HOVER_STRONG if self._down else theme.HOVER))
         icon_color = theme.TEXT if (self._hover or self._down) else theme.TEXT_2
         if self._hover:
             ix = 10.0

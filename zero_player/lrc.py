@@ -16,6 +16,7 @@ class LyricLine:
     time: float
     text: str
     translation: str = ""
+    char_times: list[float] = field(default_factory=list)
 
 
 @dataclass
@@ -51,11 +52,46 @@ def _fraction_to_seconds(frac: str | None) -> float:
     return int(frac) / 1000.0
 
 
+_WORD_TAG_RE = re.compile(r"<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>")
+
+
+def _parse_timed_content(raw: str, line_sec: float, offset: float) -> tuple[str, list[float]]:
+    """解析增强型 LRC 的逐字时间标签；返回纯文本与每个字符的起始秒（绝对时间）。"""
+    raw = raw.strip()
+    if "<" not in raw:
+        plain = _WORD_TIME_RE.sub("", raw).strip()
+        return plain, []
+    chars: list[str] = []
+    times: list[float] = []
+    cur_sec = float(line_sec)
+    pos = 0
+    for m in _WORD_TAG_RE.finditer(raw):
+        chunk = raw[pos:m.start()]
+        if chunk:
+            for ch in chunk:
+                chars.append(ch)
+                times.append(max(0.0, cur_sec - offset))
+        cur_sec = int(m.group(1)) * 60 + int(m.group(2)) + _fraction_to_seconds(m.group(3))
+        pos = m.end()
+    tail = raw[pos:]
+    if tail:
+        for ch in tail:
+            chars.append(ch)
+            times.append(max(0.0, cur_sec - offset))
+    while chars and chars[0].isspace():
+        chars.pop(0)
+        times.pop(0)
+    while chars and chars[-1].isspace():
+        chars.pop()
+        times.pop()
+    return "".join(chars), times
+
+
 def parse_lrc_text(text: str, source: str = "") -> Lyrics:
     if text.startswith("\ufeff"):
         text = text[1:]
     meta: dict[str, str] = {}
-    raw: list[tuple[float, int, str]] = []
+    raw: list[tuple[float, int, str, list[float]]] = []
     offset = 0.0
     for order, raw_line in enumerate(text.splitlines()):
         line = raw_line.strip("\r")
@@ -74,19 +110,18 @@ def parse_lrc_text(text: str, source: str = "") -> Lyrics:
         matches = list(_TIME_RE.finditer(line))
         if not matches:
             continue
-        # 去掉行首所有时间标签，并去掉增强型逐字时间标签
         content_start = matches[-1].end()
-        content = _WORD_TIME_RE.sub("", line[content_start:]).strip()
-        if not content:
-            continue
         for mm in matches:
             sec = int(mm.group(1)) * 60 + int(mm.group(2)) + _fraction_to_seconds(mm.group(3))
-            raw.append((sec, order, content))
+            content, char_times = _parse_timed_content(line[content_start:], sec, offset)
+            if content:
+                raw.append((sec, order, content, char_times))
     raw.sort(key=lambda x: (x[0], x[1]))
 
     lines: list[LyricLine] = []
-    for sec, _order, content in raw:
+    for sec, _order, content, char_times in raw:
         t = max(0.0, sec - offset)
+        abs_times = [max(t, ct) for ct in char_times] if len(char_times) == len(content) else []
         if lines and abs(lines[-1].time - t) < 0.03:
             # 同一时间戳的第二行通常是翻译
             if not lines[-1].translation:
@@ -94,7 +129,23 @@ def parse_lrc_text(text: str, source: str = "") -> Lyrics:
             else:
                 lines[-1].text += " / " + content
             continue
-        lines.append(LyricLine(time=t, text=content))
+        lines.append(LyricLine(time=t, text=content, char_times=abs_times))
+
+    # 普通 LRC 没有逐字标签：按行时长把高亮均匀分配到每个字
+    for i, ln in enumerate(lines):
+        n = len(ln.text)
+        if n == 0:
+            continue
+        if len(ln.char_times) != n:
+            if i + 1 < len(lines):
+                gap = max(0.0, lines[i + 1].time - ln.time)
+            else:
+                gap = 0.0
+            if gap > 0.25:
+                span = max(0.65, min(gap * 0.82, max(0.8, n * 0.46)))
+            else:
+                span = max(0.8, n * 0.32)
+            ln.char_times = [ln.time + span * (j / max(1, n - 1) if n > 1 else 0.0) for j in range(n)]
     return Lyrics(lines=lines, meta=meta, source=source, synced=True)
 
 

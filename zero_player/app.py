@@ -746,7 +746,6 @@ def create_application(argv: list[str] | None = None) -> QApplication:
     _windows_app_id()
     app = QApplication.instance() or QApplication(argv or sys.argv)
     app.setApplicationName(APP_NAME)
-    app.setApplicationDisplayName(APP_TITLE)
     app.setOrganizationName("zeroapp")
     app.setApplicationVersion(APP_VERSION)
     app.setWindowIcon(QIcon(str(paths.assets_dir() / "zero_player.ico")))

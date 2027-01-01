@@ -9,10 +9,17 @@ PLAY_MODE_LABELS: dict[str, str] = {
 }
 
 PLAY_MODE_HINTS: dict[str, str] = {
-    "shuffle": "在当前文件夹的媒体列表里随机播放下一项，不重复当前文件。",
-    "repeat_one": "当前文件播放结束后从头重新播放。",
-    "sequential": "按列表顺序播放，播到列表末尾后停止。",
-    "list_loop": "按列表顺序播放，播到文件夹最后一个后回到第一项继续循环。",
+    "shuffle": "随机播放：在当前文件夹的媒体列表里随机播放下一项，不重复当前文件。",
+    "repeat_one": "单曲循环：当前文件播放结束后从头重新播放。",
+    "sequential": "顺序播放：按列表顺序播放，播到列表末尾后停止。",
+    "list_loop": "列表循环：按列表顺序播放，播到最后一个后回到第一项继续循环。",
+}
+
+PLAY_MODE_ICONS: dict[str, str] = {
+    "shuffle": "mode_shuffle",
+    "repeat_one": "mode_repeat_one",
+    "sequential": "mode_sequential",
+    "list_loop": "mode_list_loop",
 }
 
 PLAY_MODE_ORDER: tuple[str, ...] = ("shuffle", "repeat_one", "sequential", "list_loop")

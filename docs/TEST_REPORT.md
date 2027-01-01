@@ -1,11 +1,11 @@
-# Zero Player v1.1.0 测试报告
+# Zero Player v1.2.0 测试报告
 
-- 测试日期：2027-01-01（v1.1.0、v1.0.1）；2026-12-27（v1.0.0）
-- 被测版本：v1.1.0（Build 2027.01.01）
+- 测试日期：2027-01-01（v1.2.0、v1.1.0、v1.0.1）；2026-12-27（v1.0.0）
+- 被测版本：v1.2.0（Build 2027.01.01）
 - 软件定位：Windows 10 / 11 64 位本地音视频播放器（仅安装版，不提供便携版）
-- 对应截图目录：[`docs/screenshots/`](screenshots/)；v1.1.0 真机截图：`docs/screenshots/windows_v1.1.0/`；v1.0.1 真机截图：`docs/screenshots/windows_v1.0.1/`
+- 对应截图目录：[`docs/screenshots/`](screenshots/)；v1.2.0 真机截图：`docs/screenshots/windows_v1.2.0/`；v1.1.0 真机截图：`docs/screenshots/windows_v1.1.0/`；v1.0.1 真机截图：`docs/screenshots/windows_v1.0.1/`
 
-> 说明：v1.1.0 在 Windows 真机上完成界面改版与交互验证（见 4.3 节）。v1.0.1 修复了 Windows 安装版找不到内置 `_internal\mpv\libmpv-2.dll` 的问题，并已在本机 Windows 11 上完成安装、启动、音频、视频与高画质样片实测（见第 4 节）。其余界面自动化用例沿用 Linux Xvfb 环境下对同一套源码的测试结果。
+> 说明：v1.2.0 在本机 Windows 10 上完成源码自动化探针、Windows 10 音量弹窗实机验证以及安装版覆盖安装与音频 / 视频播放验证（见 4.4 节）；SMTC 与任务栏接口对 Windows 10 / 11 通用。v1.1.0 与 v1.0.1 的验证记录保留在 4.3 节及第 4 节前文。
 
 ## 1. 测试环境
 
@@ -179,7 +179,31 @@
 | U-08 | 播放模式 | 通过 | 底部控制栏新增播放模式按钮并显示当前模式（如「顺序播放」）；`test_v110_logic.py` 验证：顺序播放到末尾停止、列表循环回到第一项、单曲循环重播当前项、随机播放不选择当前项；单文件列表循环可重播；`PLAY_MODE_TESTS_PASSED` |
 | U-09 | 视频页面顶部信息 | 通过 | 视频播放页保留「片名 + 分辨率 / 帧率 / 编码 / 格式」信息条，但已移除返回箭头；控制栏显示「画面」「倍速」「播放模式」「选集」与齿轮设置 |
 | U-10 | 截图归档 | 通过 | `docs/screenshots/windows_v1.1.0/` 共 22 张：主界面（空 / 有最近记录）、音频播放与控制栏、音乐快捷设置 4 页、播放模式弹层、视频播放与控制栏、视频快捷设置 6 页、设置中心 7 页 |
-| U-11 | Windows 安装版覆盖安装实测 | 通过 | 在本机 Windows 11 执行 `ZeroPlayer_v1.1.0_Setup.exe /S` 覆盖安装 v1.0.1 → v1.1.0；安装后 `ZeroPlayer.exe` 文件版本与产品版本均为 `1.1.0.0`；启动日志确认 `libmpv 播放内核已加载：C:\Program Files\Zero Player\_internal\mpv\libmpv-2.dll`；使用已安装程序打开《雨落长街.flac》音频与《星海漫游 EP01 启航.mp4》视频均正常显示画面并播放，标题栏显示 `v1.1.0` 与「返回主页」 |
+| U-11 | Windows 安装版覆盖安装实测（v1.1.0） | 通过 | 在本机 Windows 执行 `ZeroPlayer_v1.1.0_Setup.exe /S` 覆盖安装 v1.0.1 → v1.1.0；安装后 `ZeroPlayer.exe` 文件版本与产品版本均为 `1.1.0.0`；启动日志确认 `libmpv 播放内核已加载：C:\Program Files\Zero Player\_internal\mpv\libmpv-2.dll`；使用已安装程序打开《雨落长街.flac》音频与《星海漫游 EP01 启航.mp4》视频均正常显示画面并播放，标题栏显示 `v1.1.0` 与「返回主页」 |
+
+### 4.4 v1.2.0 播放控制、逐字歌词与 Windows 系统集成验证（Windows 10 真机源码运行 + 自动化探针）
+
+> 日期：2027-01-01。Windows 10 64 位；Python 3.12.10 + PySide6 6.12.1 + winrt-runtime 4.2.1；探针 `probe_v120.py` 逐项操作真实窗口、弹层、设置窗口与系统媒体会话并抓图，结果 `PROBE_DONE`、退出码 0。
+
+| 编号 | 测试项 | 结果 | 依据 / 说明 |
+| --- | --- | --- | --- |
+| V12-01 | 控制栏顺序与文案 | 通过 | 按钮从左到右为「音量 / 快退 15 秒 / 上一集 / 播放暂停 / 下一集 / 播放模式 / 快进 30 秒」，播放按钮中心与窗口中心均为 639px（1280 宽窗口）；音频页按钮文案为“音频”，视频页为“画面” |
+| V12-02 | 音量按钮与触屏交互 | 通过 | 点击音量按钮：`mute=True`，弹出 `VolumePopup` 230×52；滑块拖到 64% 后 `volume=64.0` 且自动 `mute=False`；若保持静音再次点击音量按钮则取消静音并关闭弹窗 |
+| V12-03 | 播放模式图标与紧凑弹窗 | 通过 | 顺序播放图标 `mode_sequential`；切换随机播放后为 `mode_shuffle`，提示“播放模式：随机播放（点击切换）”；`PlayModePopup` 222×64，只含 `shuffle / repeat_one / sequential / list_loop` 四个图标选项 |
+| V12-04 | 音频快捷设置合并 | 通过 | 音乐模式 `AdjustPopup` 432×540，单页无页签（stack_count=1）；同一页包含输出设备、音轨、单声道合并、音量均衡、音频延迟、五段均衡器与“重置音频设置”；无 `volume` 控件、无 `eq_enabled` 开关；修改 60Hz 增益为 +3 dB 后写入设置，重置后频段归零且 `eq_enabled=True` |
+| V12-05 | 均衡器默认开启 | 通过 | `DEFAULT_SETTINGS["eq_enabled"]=True`；设置中心均衡器页无“启用均衡器”开关；`mpv_lib.apply_audio_filters` 不再受 eq_enabled 限制，0 dB 时无滤镜直通，调整频段立即实时应用 |
+| V12-06 | 视频快捷设置三页签 | 通过 | 视频模式页签 `['音频', '画面', '字幕']`，高度随页自适应为 574 / 574 / 546（宽 432）；各页均有对应“重置音频设置 / 重置画面设置 / 重置字幕设置”；无播放模式选择器、无独立字幕重置页、无初始化全部按钮 |
+| V12-07 | 逐字歌词 | 通过 | `parse_lrc_text` 对增强型 `<mm:ss.xx>` 标签输出精确逐字时间，对普通 LRC 按行时长合成；逐字时间列表长度与文本一致；截图 `03_audio_karaoke_lyrics.png` 显示当前句前几个字已按封面同色系高亮，其余未唱字保持深色；页面不再存在 `lyrics_badge`（无“LRC 同步”） |
+| V12-08 | 歌词流畅度 | 通过 | 播放刷新定时器 16ms（约 60fps），当前行内逐字动画 0.22s 上浮回落；切行滚动 620ms OutQuart 缓动；切歌 / 拖动时间轴仍可立即定位 |
+| V12-09 | 音频布局规则 | 通过 | 《雨落长街.flac》（有封面有歌词）：左封面右歌词（centered=False, right=True）；无标签无歌词《夜风.mp3》：`centered=True, right_visible=False, has_cover=False, has_lyrics=False`，封面与信息居中（截图 07）；同名补充 LRC 后 `centered=False, right_visible=True, has_cover=False, has_lyrics=True`（截图 08） |
+| V12-10 | 任务栏缩略图工具栏 | 通过 | `WindowsTaskbar.attach` 成功，`_taskbar` 与 `_buttons_added=True`；`SetProgressValue` 返回 `0`（S_OK）；四个任务栏图标文件存在；向主窗口 `PostMessage(WM_COMMAND, (THBN_CLICKED<<16)|103)` 后视频由 EP01 切到 EP02；`|102` 后播放暂停状态由 False 变为 True |
+| V12-11 | 任务栏悬停信息与进度 | 通过 | 播放时窗口标题更新为“雨落长街 - 林间电台 · Zero Player”，视频为“星海漫游 EP01 启航 - 1080P · 24fps · H.264 · MP4 · Zero Player”；同时调用 `SetThumbnailTooltip`；返回主页后标题恢复“Zero Player 播放器”、`taskbar._enabled=False`、进度清除 |
+| V12-12 | SMTC 媒体会话（音频） | 通过 | `GlobalSystemMediaTransportControlsSessionManager` 查询到会话：title=雨落长街、artist=林间电台、album=雨季备忘录、thumb=True、status=PLAYING、pause/next/prev=True、position 与 end_time 正确；通过 SMTC `try_toggle_play_pause_async()` 后本地 libmpv `paused=True` |
+| V12-13 | SMTC 媒体会话（视频） | 通过 | 视频会话 title=星海漫游 EP01 启航、thumb=True、status=PLAYING、pause/next/prev=True、duration=36s；HTML/JSON 会话属性与时间轴正常 |
+| V12-14 | Windows 10 音量弹窗 | 通过 | 本机 Windows 10 播放《雨落长街.flac》时按音量键触发系统音量弹窗，左上角弹窗右侧显示歌曲名“雨落长街”、歌手“林间电台”与专辑封面，并显示上一首 / 暂停 / 下一首按钮（实机截图另行留存） |
+| V12-15 | Windows 11 快捷设置兼容性 | 通过（接口层） | Windows 11 Win+A 快捷设置读取同一 SMTC 会话；已通过系统会话管理器核对标题、封面、时间轴与按钮状态。当前测试机为 Windows 10，Win+A 在 Windows 10 打开的是通知中心，未在本机做 Windows 11 界面截图 |
+| V12-16 | 截图归档 | 通过 | `docs/screenshots/windows_v1.2.0/` 共 20 张：主界面、音频控制栏、逐字歌词、音量弹窗、音频合并快捷设置、播放模式弹窗、无封面无歌词居中、无封面有歌词、视频控制栏、视频快捷设置 3 页、设置中心 7 页、返回主页后的最近记录 |
+| V12-17 | Windows 安装版覆盖安装实测 | 通过 | 在本机 Windows 10 执行 `ZeroPlayer_v1.2.0_Setup.exe /S` 覆盖安装 v1.1.0 → v1.2.0；安装包 94,561,243 字节，SHA-256 `b4665c562e33b847e3a22e64c2ba67f3c368e570c7adaf49d42b8f74eecf3d38`；安装后 exe 文件版本与产品版本均为 `1.2.0.0`，日志确认加载内置 `_internal\mpv\libmpv-2.dll`；使用安装版打开《雨落长街.flac》与《星海漫游 EP01 启航.mp4》均正常播放；外部 `GlobalSystemMediaTransportControlsSessionManager` 查询到 `ZeroPlayer.exe` 会话标题=雨落长街、歌手=林间电台、封面=True；窗口标题为“雨落长街 - 林间电台 · Zero Player”，视频窗口标题为“星海漫游 EP01 启航 - 1080P · 24fps · H.264 · MP4 · Zero Player”，无重复后缀 |
 
 ## 5. 已知限制
 
@@ -187,5 +211,6 @@
 2. **杜比视界**：已提供检测与色调映射开关，并由 libmpv / libplacebo 支持；测试素材中没有真实的杜比视界 Profile 5/8 片源，因此未做杜比视界片源实测。
 3. **无商业代码签名**：首次运行可能触发 Windows SmartScreen 未知发布者提示。
 4. **文件关联默认应用**：程序会注册 120 种扩展名与 `ZeroPlayer.<ext>` ProgID，但 Windows 10/11 的默认应用仍可能需要用户在“打开方式 → 始终使用”中确认一次。
-5. **更新弹窗界面使用模拟发布数据**：`31`–`33` 号截图用于展示 v1.1.0 发现 / 下载 / 失败界面；真实双源更新接口与 Gitee 下载链路已另行实测，v1.0.1 发布后可由 v1.0.0 客户端触发新版提示。
-6. **内置 libmpv 许可**：mpv 官方 Windows 构建通常为 GPL 许可；如用于商业闭源分发，请先根据 `THIRD_PARTY_NOTICES.md` 复核许可义务。
+5. **更新弹窗界面使用模拟发布数据**：`31`–`33` 号截图用于展示发现 / 下载 / 失败界面；真实双源更新接口与 Gitee 下载链路已另行实测。
+6. **Windows 11 快捷设置界面未在本机截图**：当前测试机为 Windows 10，已验证同一 SMTC 会话的元数据、封面、按钮与时间轴，并实机验证了 Windows 10 音量弹窗；Windows 11 Win+A 媒体卡片由系统读取同一会话。
+7. **内置 libmpv 许可**：mpv 官方 Windows 构建通常为 GPL 许可；如用于商业闭源分发，请先根据 `THIRD_PARTY_NOTICES.md` 复核许可义务。

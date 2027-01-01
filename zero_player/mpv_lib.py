@@ -985,14 +985,14 @@ class MpvLibController(QObject):
         s = settings or self.settings
         filters: list[str] = []
         bands = s.get("eq_bands") or [0, 0, 0, 0, 0]
-        if s.get("eq_enabled"):
-            for freq, gain in zip((60, 230, 910, 3600, 14000), bands):
-                try:
-                    gain_f = float(gain)
-                except Exception:
-                    gain_f = 0.0
-                if abs(gain_f) >= 0.05:
-                    filters.append(f"equalizer=f={freq}:t=q:w=1.4:g={gain_f:.1f}")
+        # 五段均衡器默认常开：全部为 0 dB 时不会改变声音，调整频段后立即生效
+        for freq, gain in zip((60, 230, 910, 3600, 14000), bands):
+            try:
+                gain_f = float(gain)
+            except Exception:
+                gain_f = 0.0
+            if abs(gain_f) >= 0.05:
+                filters.append(f"equalizer=f={freq}:t=q:w=1.4:g={gain_f:.1f}")
         norm = bool(s.get("normalize_audio"))
         if norm:
             filters.append("loudnorm=I=-16:TP=-1.5:LRA=11")

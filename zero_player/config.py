@@ -36,7 +36,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "normalize_audio": False,
     "volume": 100,
     "audio_delay": 0.0,
-    "eq_enabled": False,
+    "eq_enabled": True,              # 均衡器默认开启（0 dB 时等同于直通）
     "eq_bands": [0, 0, 0, 0, 0],     # 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz (-12..12 dB)
     "default_speed": 1.0,
     # 视频

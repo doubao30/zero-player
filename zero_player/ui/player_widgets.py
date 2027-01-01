@@ -8,7 +8,7 @@ from typing import Any
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (QColor, QFont, QFontMetrics, QFontMetricsF, QImage, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap, QRadialGradient)
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
 
 from ..lrc import Lyrics, format_time
 from ..mpv_lib import format_speed
@@ -151,9 +151,11 @@ class AudioView(ClickSurface):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def _build(self) -> None:
-        root = QHBoxLayout(self)
+        root = QGridLayout(self)
         root.setContentsMargins(72, 86, 56, 150)
-        root.setSpacing(52)
+        root.setHorizontalSpacing(48)
+        root.setVerticalSpacing(0)
+        root.setRowStretch(0, 1)
         self._root = root
 
         # 左侧
@@ -163,12 +165,13 @@ class AudioView(ClickSurface):
         left_lay.setContentsMargins(0, 0, 0, 0)
         left_lay.setSpacing(0)
         self.cover = CoverArt(self.left)
-        left_lay.addWidget(self.cover)
+        left_lay.addWidget(self.cover, 0, Qt.AlignmentFlag.AlignHCenter)
         left_lay.addSpacing(20)
         self.title_label = QLabel("")
         self.title_label.setFont(font(23, 700))
         self.title_label.setStyleSheet(f"color: {theme.TEXT}; background: transparent;")
         self.title_label.setWordWrap(True)
+        self.title_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
         self.title_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         left_lay.addWidget(self.title_label)
         left_lay.addSpacing(7)
@@ -178,6 +181,7 @@ class AudioView(ClickSurface):
             f"color: {theme.ACCENT if theme.IS_LIGHT else theme.mix(theme.ACCENT, '#FFFFFF', 0.30)}; background: transparent;"
         )
         self.artist_label.setWordWrap(True)
+        self.artist_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
         self.artist_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         left_lay.addWidget(self.artist_label)
         left_lay.addSpacing(5)
@@ -185,6 +189,7 @@ class AudioView(ClickSurface):
         self.album_label.setFont(font(13, 400))
         self.album_label.setStyleSheet(f"color: {theme.TEXT_2}; background: transparent;")
         self.album_label.setWordWrap(True)
+        self.album_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
         self.album_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         left_lay.addWidget(self.album_label)
         left_lay.addSpacing(9)
@@ -192,15 +197,17 @@ class AudioView(ClickSurface):
         self.meta_label.setFont(font(12, 400))
         self.meta_label.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
         self.meta_label.setWordWrap(True)
+        self.meta_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
         self.meta_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         left_lay.addWidget(self.meta_label)
         left_lay.addStretch(1)
-        root.addWidget(self.left, 0, Qt.AlignmentFlag.AlignTop)
+        root.addWidget(self.left, 0, 1, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
         # 右侧歌词面板
         self.right = QWidget(self)
         self.right.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.right.setMaximumWidth(1040)
+        self.right.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         right_lay = QVBoxLayout(self.right)
         right_lay.setContentsMargins(0, 0, 0, 0)
         right_lay.setSpacing(10)
@@ -212,14 +219,6 @@ class AudioView(ClickSurface):
         self.lyrics_title.setStyleSheet(f"color: {theme.MUTED}; background: transparent; letter-spacing: 2px;")
         self.lyrics_title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         header.addWidget(self.lyrics_title)
-        self.lyrics_badge = QLabel("LRC 同步")
-        self.lyrics_badge.setFont(font(10, 600))
-        self.lyrics_badge.setStyleSheet(
-            f"color: {theme.ACCENT}; background: {theme.ACCENT_BG}; "
-            f"border: 1px solid {theme.ACCENT_BORDER}; border-radius: 9px; padding: 2px 8px;"
-        )
-        self.lyrics_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        header.addWidget(self.lyrics_badge)
         header.addStretch(1)
         right_lay.addLayout(header)
         self.stack = QStackedWidget(self.right)
@@ -229,8 +228,60 @@ class AudioView(ClickSurface):
         self.stack.addWidget(self.lyrics_view)
         self.stack.addWidget(self.lyrics_empty)
         right_lay.addWidget(self.stack, 1)
-        root.addWidget(self.right, 1)
-        root.addStretch(0)
+        root.addWidget(self.right, 0, 2)
+        self._centered = False
+        self._has_cover = False
+        self._has_lyrics = False
+
+    def _accent_from_cover(self) -> str:
+        """取封面主色（与背景同色系），并保证在当前主题下足够醒目可读。"""
+        try:
+            c = QColor(self._c1 or "#5B7BD5")
+            h, s, l, _a = c.getHsl()
+            if h < 0:
+                h = 210
+            if theme.IS_LIGHT:
+                s = max(s, 165)
+                l = max(92, min(138, l if l > 0 else 110))
+            else:
+                s = max(s, 150)
+                l = max(178, min(225, l if l > 0 else 195))
+            out = QColor()
+            out.setHsl(h, min(255, s), l)
+            return out.name()
+        except Exception:
+            return theme.ACCENT
+
+    def _apply_layout_mode(self, has_cover: bool, has_lyrics: bool) -> None:
+        """有歌词时左封面右歌词；无封面且无歌词时封面与信息整体居中。"""
+        self._has_cover = bool(has_cover)
+        self._has_lyrics = bool(has_lyrics)
+        centered = (not has_cover) and (not has_lyrics)
+        self._centered = centered
+        self.right.setVisible(not centered)
+        self._root.setHorizontalSpacing(0 if centered else 48)
+        self._root.setContentsMargins(40 if centered else 72, 86, 40 if centered else 56, 150)
+        self._root.setColumnStretch(0, 1 if centered else 0)
+        self._root.setColumnStretch(1, 0)
+        self._root.setColumnStretch(2, 0 if centered else 1)
+        self._root.setColumnStretch(3, 1 if centered else 0)
+        align = Qt.AlignmentFlag.AlignHCenter if centered else Qt.AlignmentFlag.AlignLeft
+        for lbl in (self.title_label, self.artist_label, self.album_label, self.meta_label):
+            lbl.setAlignment(align)
+        left_align = Qt.AlignmentFlag.AlignTop | (Qt.AlignmentFlag.AlignHCenter if centered else Qt.AlignmentFlag.AlignLeft)
+        try:
+            self._root.setAlignment(self.left, left_align)
+        except Exception:
+            pass
+        accent = self._accent_from_cover()
+        self.lyrics_view.set_accent_color(accent)
+        try:
+            self.artist_label.setStyleSheet(
+                f"color: {accent}; background: transparent;"
+            )
+        except Exception:
+            pass
+        self._resize_cover()
 
     def handle_background_click(self) -> None:
         self.clicked.emit()
@@ -241,7 +292,7 @@ class AudioView(ClickSurface):
 
     def set_now_playing(self, *, title: str, artist: str, album: str, meta: str,
                         cover: QPixmap | None, colors: tuple[str, str] | list[str] | None,
-                        lyrics: Lyrics | None, lyrics_badge: str = "LRC 同步") -> None:
+                        lyrics: Lyrics | None, lyrics_badge: str = "") -> None:
         self._lyrics = lyrics
         if colors and len(colors) >= 2:
             self._c1, self._c2 = str(colors[0]), str(colors[1])
@@ -252,18 +303,17 @@ class AudioView(ClickSurface):
         self.album_label.setVisible(bool(album))
         self.meta_label.setText(meta)
         self.meta_label.setVisible(bool(meta))
+        has_cover = cover is not None and not cover.isNull()
         self.cover.set_cover(cover, (self._c1, self._c2))
         self.set_cover_pixmap(cover)
-        self.lyrics_badge.setText(lyrics_badge)
         has_lyrics = bool(lyrics and lyrics.lines)
-        self.lyrics_badge.setVisible(has_lyrics)
         if has_lyrics:
             self.lyrics_view.set_lyrics(lyrics)
             self.stack.setCurrentWidget(self.lyrics_view)
         else:
             self.lyrics_view.set_lyrics(None)
             self.stack.setCurrentWidget(self.lyrics_empty)
-        self._resize_cover()
+        self._apply_layout_mode(has_cover, has_lyrics)
 
     def set_loading(self, title: str) -> None:
         self._lyrics = None
@@ -276,7 +326,7 @@ class AudioView(ClickSurface):
         self.cover.set_cover(None, (self._c1, self._c2))
         self.lyrics_view.set_lyrics(None)
         self.stack.setCurrentWidget(self.lyrics_empty)
-        self.lyrics_badge.setVisible(False)
+        self._apply_layout_mode(False, False)
 
     def set_time(self, t: float) -> None:
         if self._lyrics is not None:
@@ -284,10 +334,12 @@ class AudioView(ClickSurface):
 
     def _resize_cover(self) -> None:
         avail_h = max(200, self.height() - 86 - 150)
-        size = int(max(230, min(410, avail_h - 190, self.width() * 0.30)))
+        size = int(max(230, min(400, avail_h - 190, self.width() * 0.30)))
         if self.cover.width() != size:
             self.cover.setFixedSize(size, size)
             self.left.setFixedWidth(size)
+            if self._centered:
+                self.left.adjustSize()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -784,11 +836,14 @@ class ControlBar(QWidget):
     modeClicked = Signal()
     playlistClicked = Signal()
     settingsClicked = Signal()
+    volumeClicked = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._audio_light = False
         self._mode = "video"
+        self._muted = False
+        self._volume = 100
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._build()
         self.setFixedHeight(132)
@@ -802,20 +857,20 @@ class ControlBar(QWidget):
         audio_light = audio and theme.IS_LIGHT
         self._audio_light = audio_light
         self.subtitle_btn.setVisible(not audio)
-        self.adjust_btn.setText("声音" if audio else "画面")
+        self.adjust_btn.setText("音频" if audio else "画面")
         self.adjust_btn.setToolTip(
-            "音频调节：输出设备、单声道合并、均衡器等" if audio
-            else "音画调节：音频调节 + 画面比例、硬件解码、HDR / 杜比视界"
+            "音频设置：输出设备、音轨、单声道合并、音量均衡、五段均衡器" if audio
+            else "音画设置：音频、画面与字幕"
         )
         self.playlist_btn.setToolTip("当前文件夹内的音视频选集" if audio else "播放列表")
-        icon_btns = (self.rewind_btn, self.prev_btn, self.next_btn, self.forward_btn)
+        icon_btns = (self.volume_btn, self.rewind_btn, self.prev_btn, self.next_btn, self.mode_btn, self.forward_btn)
         if audio_light:
             self.time_cur.setStyleSheet(f"color: {theme.TEXT}; background: transparent;")
             self.time_total.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
             for b in icon_btns:
                 b.set_colors(theme.TEXT_2, theme.TEXT, theme.HOVER)
             self.play_btn.set_accent_primary(True)
-            for b in (self.adjust_btn, self.speed_btn, self.mode_btn, self.playlist_btn):
+            for b in (self.adjust_btn, self.speed_btn, self.playlist_btn):
                 b.set_kind("surface")
             self.settings_btn.set_colors(theme.TEXT_2, theme.TEXT, theme.HOVER)
             self.timeline.set_light_surface(True)
@@ -825,10 +880,11 @@ class ControlBar(QWidget):
             for b in icon_btns:
                 b.set_colors(theme.CHROME_TEXT, theme.CHROME_TEXT, theme.CHROME_HOVER)
             self.play_btn.set_accent_primary(False)
-            for b in (self.adjust_btn, self.speed_btn, self.mode_btn, self.playlist_btn):
+            for b in (self.adjust_btn, self.speed_btn, self.playlist_btn):
                 b.set_kind("glass")
             self.settings_btn.set_colors(theme.CHROME_TEXT, theme.CHROME_TEXT, theme.CHROME_HOVER)
             self.timeline.set_light_surface(False)
+        self._refresh_volume_icon()
         self.update()
 
     def _build(self) -> None:
@@ -854,47 +910,69 @@ class ControlBar(QWidget):
         self.subtitle_btn.setFixedSize(48, 34)
         self.subtitle_btn.clicked.connect(self.subtitleClicked.emit)
 
+        self.volume_btn = self._icon_btn("volume", 42, 22, "音量：点击静音；静音后拖动滑块调节音量，再点取消静音")
         self.rewind_btn = self._icon_btn("rotate_ccw", 42, 21, "快退 15 秒 (←)", badge="15")
         self.prev_btn = self._icon_btn("prev", 42, 22, "上一集 (P)")
         self.play_btn = IconButton("play", 54, 25, color="#08111B", hover_color="#08111B", parent=self,
                                    accent=True, radius=27, tooltip="播放 / 暂停 (空格)", stroke_width=1.2)
         self.play_btn.setFixedSize(54, 54)
         self.next_btn = self._icon_btn("next", 42, 22, "下一集 (N)")
+        self.mode_btn = self._icon_btn("mode_sequential", 42, 22, "播放模式：顺序播放（点击切换）")
         self.forward_btn = self._icon_btn("rotate_cw", 42, 21, "快进 30 秒 (→)", badge="30")
+        self.volume_btn.clicked.connect(self.volumeClicked.emit)
         self.rewind_btn.clicked.connect(self.rewindClicked.emit)
         self.prev_btn.clicked.connect(self.prevClicked.emit)
         self.play_btn.clicked.connect(self.playPauseClicked.emit)
         self.next_btn.clicked.connect(self.nextClicked.emit)
+        self.mode_btn.clicked.connect(self.modeClicked.emit)
         self.forward_btn.clicked.connect(self.forwardClicked.emit)
-        self.center_buttons = [self.rewind_btn, self.prev_btn, self.play_btn, self.next_btn, self.forward_btn]
+        # 左：音量、快退 15 秒；中：上一集、播放、下一集；右：播放模式、快进 30 秒
+        self.center_buttons = [self.volume_btn, self.rewind_btn, self.prev_btn, self.play_btn,
+                               self.next_btn, self.mode_btn, self.forward_btn]
 
         self.right_box = QWidget(self)
         self.right_box.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         rb = QHBoxLayout(self.right_box)
         rb.setContentsMargins(0, 0, 0, 0)
         rb.setSpacing(6)
-        self.adjust_btn = PillButton("画面", kind="glass", height=34, min_width=68, parent=self.right_box,
-                                     tooltip="音画调节：音频、画面与字幕", font_size=12, padding=10)
-        self.speed_btn = PillButton("1.0×", kind="glass", height=34, min_width=62, parent=self.right_box,
+        self.adjust_btn = PillButton("画面", kind="glass", height=34, min_width=62, parent=self.right_box,
+                                     tooltip="音画设置：音频、画面与字幕", font_size=12, padding=10)
+        self.speed_btn = PillButton("1.0×", kind="glass", height=34, min_width=58, parent=self.right_box,
                                     tooltip="播放速度 0.5× – 8.0× 无级调节", font_size=12, padding=8)
-        self.mode_btn = PillButton("顺序播放", kind="glass", height=34, min_width=84, parent=self.right_box,
-                                   tooltip="播放模式：随机播放 / 单曲循环 / 顺序播放 / 列表循环", font_size=12, padding=8)
-        self.playlist_btn = PillButton("选集", kind="glass", height=34, min_width=68, parent=self.right_box,
+        self.playlist_btn = PillButton("选集", kind="glass", height=34, min_width=62, parent=self.right_box,
                                        tooltip="播放列表", font_size=12, padding=10)
         self.settings_btn = IconButton("gear", 36, 19, color=theme.CHROME_TEXT, hover_color=theme.CHROME_TEXT,
                                        hover_bg=theme.CHROME_HOVER, radius=10, tooltip="设置", parent=self.right_box)
-        for b in (self.adjust_btn, self.speed_btn, self.mode_btn, self.playlist_btn, self.settings_btn):
+        for b in (self.adjust_btn, self.speed_btn, self.playlist_btn, self.settings_btn):
             rb.addWidget(b)
         self.adjust_btn.clicked.connect(self.adjustClicked.emit)
         self.speed_btn.clicked.connect(self.speedClicked.emit)
-        self.mode_btn.clicked.connect(self.modeClicked.emit)
         self.playlist_btn.clicked.connect(self.playlistClicked.emit)
         self.settings_btn.clicked.connect(self.settingsClicked.emit)
 
     def set_play_mode(self, mode: str) -> None:
-        from ..playmode import play_mode_label
-        self.mode_btn.setText(play_mode_label(mode))
-        self.mode_btn.setToolTip("播放模式：" + play_mode_label(mode) + "（点击切换）")
+        from ..playmode import PLAY_MODE_ICONS, normalize_play_mode, play_mode_label
+        m = normalize_play_mode(mode)
+        self.mode_btn.set_icon(PLAY_MODE_ICONS.get(m, "mode_sequential"))
+        self.mode_btn.setToolTip("播放模式：" + play_mode_label(m) + "（点击切换）")
+
+    def set_volume_state(self, volume: int, muted: bool) -> None:
+        self._volume = max(0, min(100, int(round(float(volume)))))
+        self._muted = bool(muted)
+        self._refresh_volume_icon()
+
+    def set_muted(self, muted: bool) -> None:
+        self._muted = bool(muted)
+        self._refresh_volume_icon()
+
+    def _refresh_volume_icon(self) -> None:
+        muted = self._muted or self._volume <= 0
+        self.volume_btn.set_icon("volume_mute" if muted else "volume")
+        if muted:
+            tip = "已静音 · 点击取消静音"
+        else:
+            tip = f"音量 {self._volume}% · 点击静音"
+        self.volume_btn.setToolTip(tip)
 
     def _icon_btn(self, icon: str, size: int, icon_size: int, tooltip: str, badge: str = "") -> IconButton:
         btn = IconButton(icon, size, icon_size, color=theme.CHROME_TEXT, hover_color=theme.CHROME_TEXT,
@@ -908,8 +986,8 @@ class ControlBar(QWidget):
         w, h = self.width(), self.height()
         self.timeline_row.setGeometry(18, 8, w - 36, 28)
         self.subtitle_btn.move(20, 68)
-        # 居中按钮组
-        sizes = [42, 42, 54, 42, 42]
+        # 居中按钮组：音量、快退15、上一集、播放、下一集、播放模式、快进30
+        sizes = [42, 42, 42, 54, 42, 42, 42]
         spacing = 8
         total = sum(sizes) + spacing * (len(sizes) - 1)
         x = (w - total) / 2.0
@@ -933,10 +1011,6 @@ class ControlBar(QWidget):
         self.time_total.setText(format_time(total))
         self.timeline.set_position(cur)
         self.timeline.set_duration(total)
-
-    def set_volume_icon_state(self, *_args) -> None:
-        # 音量调节位于「画面」弹窗内，控制栏仅保留必要的播放控制
-        pass
 
     def paintEvent(self, _e):
         if self._audio_light:

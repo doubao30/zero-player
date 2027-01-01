@@ -53,6 +53,10 @@ _STROKE_ICONS: dict[str, str] = {
     "arrow_right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
     "pin": '<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/>',
     "subtitles": '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M7 11h4M13 11h4M7 15h6"/>',
+    "mode_shuffle": '<path d="M4 7h3c4.2 0 6 10 10.2 10H20"/><path d="M4 17h3c1.6 0 2.8-1.4 3.8-3"/><path d="M14 7h3c1 0 2 .5 2.6 1.2"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/>',
+    "mode_repeat_one": '<path d="M17 4l3 3-3 3"/><path d="M4 11V9a2 2 0 0 1 2-2h14"/><path d="M7 20l-3-3 3-3"/><path d="M20 13v2a2 2 0 0 1-2 2H4"/><path d="M12 10.3l1.6-1.1v5.6"/>',
+    "mode_sequential": '<path d="M4 7h9M4 12h9M4 17h6"/><path d="M16 7v10M13 14l3 3 3-3"/>',
+    "mode_list_loop": '<path d="M17 4l3 3-3 3"/><path d="M4 11V9a2 2 0 0 1 2-2h14"/><path d="M7 20l-3-3 3-3"/><path d="M20 13v2a2 2 0 0 1-2 2H4"/>',
 }
 
 _FILL_ICONS: dict[str, str] = {

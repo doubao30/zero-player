@@ -141,14 +141,30 @@ def qcolor(value: str | QColor, alpha: float | int | None = None) -> QColor:
     if isinstance(value, QColor):
         c = QColor(value)
     elif value.startswith("rgba") or value.startswith("rgb"):
-        c = QColor(value)
+        import re
+        nums = re.findall(r"[-+]?\d*\.?\d+", value)
+        if len(nums) >= 3:
+            r, g, b = (max(0, min(255, int(float(x)))) for x in nums[:3])
+            a = 255
+            if len(nums) >= 4:
+                raw_a = float(nums[3])
+                a = int(round(max(0.0, min(1.0, raw_a)) * 255)) if raw_a <= 1.0 else max(0, min(255, int(raw_a)))
+            c = QColor(r, g, b, a)
+        else:
+            c = QColor(value)
         if alpha is not None:
-            c.setAlpha(int(alpha))
+            if isinstance(alpha, float) and 0.0 <= alpha <= 1.0:
+                c.setAlpha(int(round(alpha * 255)))
+            else:
+                c.setAlpha(int(alpha))
         return c
     else:
         c = QColor(value)
     if alpha is not None:
-        c.setAlpha(int(alpha) if alpha > 1 or alpha == 0 else int(alpha * 255))
+        if isinstance(alpha, float) and 0.0 <= alpha <= 1.0:
+            c.setAlpha(int(round(alpha * 255)))
+        else:
+            c.setAlpha(int(alpha))
     return c
 
 

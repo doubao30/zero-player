@@ -88,7 +88,7 @@ class PresetChip(QWidget):
             p.fillPath(path, theme.qcolor(theme.ACCENT, 0.14))
             p.setPen(QPen(theme.qcolor(theme.ACCENT, 0.70), 1))
         else:
-            p.fillPath(path, QColor(theme.HOVER_STRONG if self._hover else theme.SURFACE_2))
+            p.fillPath(path, theme.qcolor(theme.HOVER_STRONG if self._hover else theme.SURFACE_2))
             p.setPen(QPen(QColor(theme.BORDER_2 if self._hover else theme.BORDER), 1))
         p.drawPath(path)
         p.setFont(font(12, 600))
@@ -107,10 +107,10 @@ class SpeedPopup(ModalDialog):
     PRESETS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0)
 
     def __init__(self, speed: float = 1.0, parent: QWidget | None = None):
-        super().__init__(parent, width=446, height=326, modal=False, popup=True)
+        super().__init__(parent, width=400, height=288, modal=False, popup=True)
         self._speed = max(0.5, min(8.0, float(speed)))
-        self.root.setContentsMargins(22, 18, 22, 18)
-        self.root.setSpacing(10)
+        self.root.setContentsMargins(18, 14, 18, 14)
+        self.root.setSpacing(8)
         self._chips: list[PresetChip] = []
         self._build()
         self.set_speed(self._speed, emit=False)
@@ -261,25 +261,92 @@ class EqualizerWidget(QWidget):
             self.bandsChanged.emit(self.values())
 
 
+class PlayModeOption(QWidget):
+    """QQ 音乐风格播放模式图标按钮：单个图标刚好容纳，不占多余空间。"""
+
+    clicked = Signal(str)
+
+    def __init__(self, mode: str, selected: bool = False, size: int = 42, parent: QWidget | None = None):
+        super().__init__(parent)
+        from ..playmode import PLAY_MODE_HINTS, PLAY_MODE_ICONS, PLAY_MODE_LABELS, normalize_play_mode
+        self.mode = normalize_play_mode(mode)
+        self._selected = bool(selected)
+        self._hover = False
+        self._down = False
+        self._icon = PLAY_MODE_ICONS.get(self.mode, "mode_sequential")
+        self.setFixedSize(size, size)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setToolTip(PLAY_MODE_HINTS[self.mode])
+
+    def set_selected(self, value: bool) -> None:
+        if self._selected != bool(value):
+            self._selected = bool(value)
+            self.update()
+
+    def enterEvent(self, e):
+        self._hover = True
+        self.update()
+
+    def leaveEvent(self, e):
+        self._hover = False
+        self._down = False
+        self.update()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._down = True
+            self.update()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            was = self._down
+            self._down = False
+            self.update()
+            if was and self.rect().contains(e.position().toPoint()):
+                self.clicked.emit(self.mode)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
+        path = rounded_path(r, 10)
+        if self._selected:
+            p.fillPath(path, theme.qcolor(theme.ACCENT, 0.16))
+            p.setPen(QPen(theme.qcolor(theme.ACCENT, 0.55), 1.0))
+            p.drawPath(path)
+        elif self._hover or self._down:
+            p.fillPath(path, theme.qcolor(theme.HOVER_STRONG if self._down else theme.HOVER))
+            p.setPen(QPen(QColor(theme.BORDER_2), 1.0))
+            p.drawPath(path)
+        col = theme.ACCENT if self._selected else (theme.TEXT if (self._hover or self._down) else theme.TEXT_2)
+        sz = 22.0
+        icons.paint_icon(p, self._icon, col, (self.width() - sz) / 2.0, (self.height() - sz) / 2.0,
+                         sz, 1.65 if self.mode != "sequential" else 1.55)
+        p.end()
+
+
 class PlayModeSelector(QWidget):
-    """四种播放模式选择器：随机播放 / 单曲循环 / 顺序播放 / 列表循环。"""
+    """四种播放模式选择器（设置中心使用），图标与播放页保持一致。"""
 
     modeChanged = Signal(str)
 
     def __init__(self, mode: str = "sequential", parent: QWidget | None = None):
         super().__init__(parent)
-        from ..playmode import PLAY_MODE_HINTS, PLAY_MODE_LABELS, PLAY_MODE_ORDER, normalize_play_mode
+        from ..playmode import PLAY_MODE_HINTS, PLAY_MODE_ICONS, PLAY_MODE_LABELS, PLAY_MODE_ORDER, normalize_play_mode
         self._mode = normalize_play_mode(mode)
         self._buttons: dict[str, PillButton] = {}
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
         for m in PLAY_MODE_ORDER:
-            b = PillButton(PLAY_MODE_LABELS[m], kind="surface", height=34, parent=self,
-                           tooltip=PLAY_MODE_HINTS[m], font_size=12, padding=10)
+            b = PillButton(PLAY_MODE_LABELS[m], icon=PLAY_MODE_ICONS[m], kind="surface", height=34, parent=self,
+                           tooltip=PLAY_MODE_HINTS[m], icon_size=16, font_size=12, padding=10)
             b.clicked.connect(lambda _=False, mm=m: self.set_mode(mm, emit=True))
             lay.addWidget(b)
             self._buttons[m] = b
+        lay.addStretch(1)
         self.set_mode(self._mode)
 
     def mode(self) -> str:
@@ -296,15 +363,26 @@ class PlayModeSelector(QWidget):
 
 
 class PlayModePopup(ModalDialog):
+    """紧凑播放模式小窗：只有四个图标按钮，刚好框住内容。"""
+
     modeChosen = Signal(str)
 
     def __init__(self, mode: str = "sequential", parent: QWidget | None = None):
-        super().__init__(parent, width=448, height=348, modal=False, popup=True)
-        from ..playmode import normalize_play_mode
+        super().__init__(parent, width=222, height=64, modal=False, popup=True)
+        from ..playmode import PLAY_MODE_ORDER, normalize_play_mode
         self._mode = normalize_play_mode(mode)
-        self.root.setContentsMargins(22, 18, 22, 18)
-        self.root.setSpacing(10)
-        self._build()
+        self._options: dict[str, PlayModeOption] = {}
+        self.root.setContentsMargins(10, 10, 10, 10)
+        self.root.setSpacing(0)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        for m in PLAY_MODE_ORDER:
+            opt = PlayModeOption(m, selected=(m == self._mode), size=44, parent=self.container)
+            opt.clicked.connect(self._choose)
+            row.addWidget(opt)
+            self._options[m] = opt
+        self.root.addLayout(row)
 
     def _choose(self, mode: str) -> None:
         from ..playmode import normalize_play_mode
@@ -312,51 +390,51 @@ class PlayModePopup(ModalDialog):
         self.modeChosen.emit(self._mode)
         self.close()
 
-    def _build(self) -> None:
-        from ..playmode import PLAY_MODE_HINTS, PLAY_MODE_LABELS, PLAY_MODE_ORDER
-        header = QHBoxLayout()
-        title = QLabel("播放模式")
-        title.setFont(font(16, 700))
-        title.setStyleSheet(f"color: {theme.TEXT}; background: transparent;")
-        header.addWidget(title)
-        sub = QLabel("对音频和视频当前文件夹列表生效")
-        sub.setFont(font(11, 500))
-        sub.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
-        header.addWidget(sub)
-        header.addStretch(1)
-        self.root.addLayout(header)
 
-        grid = QGridLayout()
-        grid.setContentsMargins(0, 2, 0, 0)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
-        for i, m in enumerate(PLAY_MODE_ORDER):
-            box = QWidget(self.container)
-            box.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-            col = QVBoxLayout(box)
-            col.setContentsMargins(0, 0, 0, 0)
-            col.setSpacing(3)
-            btn = PillButton(PLAY_MODE_LABELS[m], kind="primary" if m == self._mode else "surface",
-                             height=38, parent=box, font_size=13, padding=12, tooltip=PLAY_MODE_HINTS[m])
-            btn.clicked.connect(lambda _=False, mm=m: self._choose(mm))
-            col.addWidget(btn)
-            desc = QLabel(PLAY_MODE_HINTS[m])
-            desc.setFont(font(10, 400))
-            desc.setWordWrap(True)
-            desc.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
-            col.addWidget(desc)
-            grid.addWidget(box, i // 2, i % 2)
-        self.root.addLayout(grid)
-        hint = QLabel("顺序播放：按顺序播到末尾后停止；列表循环：按顺序播到末尾后回到第一项；"
-                      "随机播放：在当前文件夹列表内随机选择下一项；单曲循环：反复播放当前文件。")
-        hint.setFont(font(10, 400))
-        hint.setWordWrap(True)
-        hint.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
-        self.root.addWidget(hint)
-        self.root.addStretch(1)
+class VolumePopup(ModalDialog):
+    """音量调节滑块小窗：贴近音量按钮上方，只包含滑块与百分比。"""
+
+    volumeChanged = Signal(int)
+
+    def __init__(self, volume: int = 100, parent: QWidget | None = None):
+        super().__init__(parent, width=230, height=52, modal=False, popup=True)
+        self._muted = True
+        self.root.setContentsMargins(14, 8, 14, 8)
+        self.root.setSpacing(8)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        ic = QLabel()
+        ic.setFixedSize(18, 18)
+        ic.setPixmap(icons.icon_pixmap("volume", theme.TEXT_2, 16))
+        ic.setStyleSheet("background: transparent;")
+        row.addWidget(ic, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.slider = QSlider(Qt.Orientation.Horizontal, self.container)
+        self.slider.setRange(0, 100)
+        self.slider.setSingleStep(1)
+        self.slider.setPageStep(5)
+        self.slider.setFixedHeight(24)
+        self.slider.setValue(max(0, min(100, int(round(float(volume))))))
+        self.slider.valueChanged.connect(self._on_changed)
+        row.addWidget(self.slider, 1)
+        self.value_label = QLabel(f"{self.slider.value()}%")
+        self.value_label.setFont(font(11, 600))
+        self.value_label.setFixedWidth(36)
+        self.value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.value_label.setStyleSheet(f"color: {theme.ACCENT}; background: transparent;")
+        row.addWidget(self.value_label)
+        self.root.addLayout(row)
+        self._muted = False
+
+    def _on_changed(self, value: int) -> None:
+        self.value_label.setText(f"{int(value)}%")
+        if not self._muted:
+            self.volumeChanged.emit(int(value))
 
 
 class AdjustPopup(ModalDialog):
+    """快捷设置：音乐模式为单页「音频」（音频 / 音频调节 / 均衡器合一）；视频模式为「音频 / 画面 / 字幕」。"""
+
     settingChanged = Signal(str, object)
     trackChangeRequested = Signal(str, object)
     actionRequested = Signal(str)
@@ -365,22 +443,22 @@ class AdjustPopup(ModalDialog):
                  kind: str = "video"):
         self.kind = "audio" if kind == "audio" else "video"
         self.is_audio_mode = self.kind == "audio"
-        super().__init__(parent, width=628 if self.is_audio_mode else 652, height=660, modal=False, popup=True)
+        super().__init__(parent, width=432, height=520, modal=False, popup=True)
         self.settings = dict(settings)
         self.controller = controller
         self._muted = True
         self._widgets: dict[str, Any] = {}
         self._combos: dict[str, QComboBox] = {}
-        self._play_selectors: list[PlayModeSelector] = []
         self._tab_key_index: dict[str, int] = {}
-        self.root.setContentsMargins(22, 16, 22, 16)
-        self.root.setSpacing(10)
+        self._tab_buttons: list[Any] = []
+        self._fit_anchor: QWidget | None = None
+        self.root.setContentsMargins(18, 14, 18, 14)
+        self.root.setSpacing(8)
         self._build()
-        self._select_tab(1 if self.is_audio_mode else 3)
+        self._select_tab(0 if self.is_audio_mode else 1)
         self._muted = False
         self.refresh_track_combos()
         self.refresh_devices()
-        self._refresh_eq_summary()
         try:
             self.controller.tracksChanged.connect(self.refresh_track_combos)
             self.controller.audioDevicesChanged.connect(self.refresh_devices)
@@ -392,22 +470,20 @@ class AdjustPopup(ModalDialog):
         if self._muted:
             return
         self.settings[key] = value
-        if key in ("eq_enabled", "eq_bands"):
-            self._refresh_eq_summary()
         self.settingChanged.emit(key, value)
 
-    def _label(self, text: str) -> QLabel:
+    def _label(self, text: str, width: int = 84) -> QLabel:
         lbl = QLabel(text)
         lbl.setFont(font(12, 500))
         lbl.setStyleSheet(f"color: {theme.TEXT_2}; background: transparent;")
-        lbl.setFixedWidth(88)
+        lbl.setFixedWidth(width)
         return lbl
 
-    def _page(self, spacing: int = 12) -> tuple[QWidget, QVBoxLayout]:
+    def _page(self, spacing: int = 8) -> tuple[QWidget, QVBoxLayout]:
         page = QWidget()
         page.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(2, 8, 8, 8)
+        lay.setContentsMargins(2, 4, 6, 4)
         lay.setSpacing(spacing)
         return page, lay
 
@@ -417,41 +493,46 @@ class AdjustPopup(ModalDialog):
         area.setFrameShape(QScrollArea.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        area.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        area.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollBar:vertical { width: 6px; background: transparent; margin: 2px 0; }"
+            "QScrollBar::handle:vertical { background: rgba(127,127,127,90); border-radius: 3px; min-height: 24px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
         area.viewport().setStyleSheet("background: transparent;")
         area.setWidget(page)
+        area.setProperty("_inner_page", page)
         return area
 
     def _combo(self, items: list[tuple[str, Any]] | None = None) -> QComboBox:
         cb = QComboBox(self.container)
-        cb.setFixedHeight(32)
-        cb.setMinimumWidth(200)
+        cb.setFixedHeight(30)
+        cb.setMinimumWidth(180)
         cb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         if items:
             for text, data in items:
                 cb.addItem(text, data)
         return cb
 
-    def _combo_row(self, label: str, combo: QComboBox) -> QWidget:
+    def _combo_row(self, label: str, combo: QComboBox, label_width: int = 84) -> QWidget:
         row = QWidget(self.container)
         row.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         lay = QHBoxLayout(row)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
-        lay.addWidget(self._label(label))
+        lay.addWidget(self._label(label, label_width))
         lay.addWidget(combo, 1)
         return row
 
-    def _switch_row(self, key: str, label: str, hint: str = "") -> QWidget:
+    def _switch_row(self, key: str, label: str, hint: str = "", label_width: int = 120) -> QWidget:
         row = QWidget(self.container)
         row.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         if hint:
             row.setToolTip(hint)
         lay = QHBoxLayout(row)
-        lay.setContentsMargins(0, 2, 0, 2)
+        lay.setContentsMargins(0, 1, 0, 1)
         lay.setSpacing(8)
-        lbl = self._label(label)
-        lbl.setFixedWidth(150)
+        lbl = self._label(label, label_width)
         lay.addWidget(lbl)
         if hint:
             h = QLabel(hint)
@@ -463,31 +544,32 @@ class AdjustPopup(ModalDialog):
             lay.addStretch(1)
         sw = ToggleSwitch(row)
         sw.setChecked(bool(self.settings.get(key, False)))
-        sw.setFixedSize(42, 24)
+        sw.setFixedSize(40, 22)
         sw.toggled.connect(lambda checked, k=key: self._emit_setting(k, bool(checked)))
         lay.addWidget(sw)
         self._widgets[key] = sw
         return row
 
     def _slider_row(self, key: str, label: str, minimum: int, maximum: int, value: int,
-                    formatter: Callable[[int], str], step: int = 1, scale: int = 1) -> QWidget:
+                    formatter: Callable[[int], str], step: int = 1, scale: int = 1,
+                    label_width: int = 84) -> QWidget:
         row = QWidget(self.container)
         row.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         lay = QHBoxLayout(row)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
-        lay.addWidget(self._label(label))
+        lay.addWidget(self._label(label, label_width))
         sl = QSlider(Qt.Orientation.Horizontal, row)
         sl.setRange(minimum, maximum)
         sl.setSingleStep(step)
         sl.setPageStep(max(step, (maximum - minimum) // 10 or 1))
         sl.setValue(int(value))
-        sl.setFixedHeight(26)
+        sl.setFixedHeight(24)
         lay.addWidget(sl, 1)
         val = QLabel(formatter(int(value)))
         val.setFont(font(11, 600))
         val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        val.setFixedWidth(58)
+        val.setFixedWidth(48)
         val.setStyleSheet(f"color: {theme.ACCENT}; background: transparent;")
         lay.addWidget(val)
         self._widgets[key] = (sl, val, formatter, scale)
@@ -502,43 +584,8 @@ class AdjustPopup(ModalDialog):
     def _section_title(self, text: str) -> QLabel:
         lbl = QLabel(text)
         lbl.setFont(font(11, 700))
-        lbl.setStyleSheet(f"color: {theme.MUTED}; background: transparent; letter-spacing: 1px;")
+        lbl.setStyleSheet(f"color: {theme.ACCENT}; background: transparent; letter-spacing: 1px;")
         return lbl
-
-    def _section_banner(self, title: str, desc: str, icon_name: str) -> QFrame:
-        """醒目的分区标识：用于明确区分音频、视频与字幕区域。"""
-        frame = QFrame(self.container)
-        frame.setObjectName("adjustBanner")
-        frame.setStyleSheet(
-            f"#adjustBanner {{ background: {theme.ACCENT_BG}; border: 1px solid {theme.ACCENT_BORDER}; border-radius: 10px; }}"
-        )
-        lay = QHBoxLayout(frame)
-        lay.setContentsMargins(12, 9, 12, 9)
-        lay.setSpacing(10)
-        ic = QLabel()
-        ic.setFixedSize(18, 18)
-        pm = QPixmap(18, 18)
-        pm.fill(Qt.GlobalColor.transparent)
-        ip = QPainter(pm)
-        ip.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        icons.paint_icon(ip, icon_name, theme.ACCENT, 2, 2, 14, 1.6)
-        ip.end()
-        ic.setPixmap(pm)
-        lay.addWidget(ic, 0, Qt.AlignmentFlag.AlignVCenter)
-        col = QVBoxLayout()
-        col.setContentsMargins(0, 0, 0, 0)
-        col.setSpacing(1)
-        tl = QLabel(title)
-        tl.setFont(font(13, 700))
-        tl.setStyleSheet(f"color: {theme.ACCENT}; background: transparent;")
-        col.addWidget(tl)
-        dl = QLabel(desc)
-        dl.setFont(font(10, 400))
-        dl.setStyleSheet(f"color: {theme.TEXT_2}; background: transparent;")
-        dl.setWordWrap(True)
-        col.addWidget(dl)
-        lay.addLayout(col, 1)
-        return frame
 
     def _hint(self, text: str) -> QLabel:
         lbl = QLabel(text)
@@ -547,120 +594,98 @@ class AdjustPopup(ModalDialog):
         lbl.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
         return lbl
 
+    def _reset_button(self, text: str, handler: Callable[[], None]) -> QWidget:
+        row = QWidget(self.container)
+        row.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 2, 0, 0)
+        lay.setSpacing(8)
+        btn = PillButton(text, icon="refresh", kind="surface", height=32, parent=row,
+                         font_size=11, padding=10, tooltip=text)
+        btn.clicked.connect(handler)
+        lay.addWidget(btn)
+        lay.addStretch(1)
+        return row
+
     # ------------------------------------------------------------------ build
     def _build(self) -> None:
-        # 标题
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(8)
-        title = QLabel("音频调节" if self.is_audio_mode else "音画调节")
-        title.setFont(font(17, 700))
+        title = QLabel("音频" if self.is_audio_mode else "音画设置")
+        title.setFont(font(16, 700))
         title.setStyleSheet(f"color: {theme.TEXT}; background: transparent;")
         header.addWidget(title)
-        sub = QLabel("音乐模式 · 实时生效" if self.is_audio_mode else "视频模式 · 实时生效")
-        sub.setFont(font(11, 500))
+        sub = QLabel("实时生效")
+        sub.setFont(font(10, 500))
         sub.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
         header.addWidget(sub)
         header.addStretch(1)
-        close_btn = IconButton("close", 30, 14, color=theme.MUTED, hover_color=theme.TEXT,
-                               hover_bg=theme.HOVER, radius=15, tooltip="关闭", parent=self.container)
+        close_btn = IconButton("close", 28, 13, color=theme.MUTED, hover_color=theme.TEXT,
+                               hover_bg=theme.HOVER, radius=14, tooltip="关闭", parent=self.container)
         close_btn.clicked.connect(self.close)
         header.addWidget(close_btn)
         self.root.addLayout(header)
 
-        # 页签：音乐模式与视频模式各自分区，画面 / 声音 / 字幕互不混在一起
-        self._tab_buttons: list[Any] = []
         self._tab_stack = QStackedWidget(self.container)
         self._tab_stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
+
         if self.is_audio_mode:
-            tab_defs = [
-                ("音频", "音频基础：输出设备、音轨、单声道合并与音量", "audio"),
-                ("音频调节", "音量均衡、音频延迟与均衡器入口", "adjust"),
-                ("均衡器", "五段均衡器：60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz", "equalizer"),
-                ("播放", "随机播放 / 单曲循环 / 顺序播放 / 列表循环", "play"),
-            ]
+            tab_defs = [("音频", "输出设备、音轨、单声道合并、音量均衡、音频延迟与五段均衡器", "volume")]
         else:
             tab_defs = [
-                ("音频", "输出设备、音轨、单声道合并与音量", "audio"),
-                ("音频调节", "音量均衡、音频延迟与均衡器入口", "adjust"),
-                ("均衡器", "五段均衡器：60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz", "equalizer"),
-                ("视频调节", "画面比例、硬件解码、HDR 与亮度等画面微调", "video"),
-                ("字幕", "字幕轨道、字号 / 延迟 / 位置 / 描边与播放模式", "subtitle"),
-                ("字幕重置", "弹幕 / 字幕重置（初始化）", "reset"),
+                ("音频", "输出设备、音轨、单声道合并、音量均衡、音频延迟与五段均衡器", "volume"),
+                ("画面", "画面比例、视频轨道、硬件解码、HDR 与亮度等画面微调", "film"),
+                ("字幕", "字幕轨道、字号、延迟、位置、描边与字体", "subtitles"),
             ]
-        tabs = QHBoxLayout()
-        tabs.setContentsMargins(0, 0, 0, 0)
-        tabs.setSpacing(6)
-        for i, (name, tip, key) in enumerate(tab_defs):
-            btn = PillButton(name, kind="ghost", height=32, parent=self.container,
-                             tooltip=tip, font_size=11, padding=9)
-            btn.clicked.connect(lambda _=False, idx=i: self._select_tab(idx))
-            tabs.addWidget(btn)
-            self._tab_buttons.append(btn)
-            self._tab_key_index[key] = i
-        tabs.addStretch(1)
-        self.root.addLayout(tabs)
 
-        # ==================== 1) 音频（基础输出与音量） ====================
-        audio_basic, ab = self._page(11)
-        ab.addWidget(self._section_banner("音频", "输出设备 · 音轨 · 单声道合并 · 音量", "volume"))
+        if not self.is_audio_mode:
+            tabs = QHBoxLayout()
+            tabs.setContentsMargins(0, 0, 0, 0)
+            tabs.setSpacing(4)
+            for i, (name, tip, icon_name) in enumerate(tab_defs):
+                btn = PillButton(name, icon=icon_name, kind="ghost", height=30, parent=self.container,
+                                 tooltip=tip, font_size=11, padding=8, icon_size=14)
+                btn.clicked.connect(lambda _=False, idx=i: self._select_tab(idx))
+                tabs.addWidget(btn)
+                self._tab_buttons.append(btn)
+                self._tab_key_index[name] = i
+            tabs.addStretch(1)
+            self.root.addLayout(tabs)
+
+        # 音频（输出 + 音频调节 + 均衡器合并一页，默认开启均衡器，不含音量滑块）
+        audio_page, a = self._page(8)
+        a.addWidget(self._section_title("输出与声道"))
         self.device_combo = self._combo()
         self._combos["audio_device"] = self.device_combo
         self.device_combo.currentIndexChanged.connect(self._on_device_changed)
-        ab.addWidget(self._combo_row("输出设备", self.device_combo))
+        a.addWidget(self._combo_row("输出设备", self.device_combo, 82))
         self.audio_track_combo = self._combo()
         self.audio_track_combo.currentIndexChanged.connect(self._on_audio_track_changed)
-        ab.addWidget(self._combo_row("音轨", self.audio_track_combo))
-        ab.addWidget(self._switch_row("mono_mix", "单声道合并", "把立体声 / 多声道下混为单声道输出"))
-        ab.addWidget(self._slider_row("volume", "音量", 0, 100, int(self.settings.get("volume", 100)),
-                                      lambda v: f"{v}%"))
-        ab.addWidget(self._hint("单声道合并适合外放或单喇叭设备；音量与单声道设置会实时作用于当前播放。"))
-        ab.addStretch(1)
-        self._tab_stack.addWidget(self._scroll_wrap(audio_basic))
+        a.addWidget(self._combo_row("音轨", self.audio_track_combo, 82))
+        a.addWidget(self._switch_row("mono_mix", "单声道合并", "立体声 / 多声道下混为单声道", 92))
 
-        # ==================== 2) 音频调节（响度均衡 / 延迟 / 均衡器入口） ====================
-        audio_adj, aa = self._page(12)
-        aa.addWidget(self._section_banner("音频调节", "音量均衡 · 音频延迟 · 五段均衡器", "sliders"))
-        aa.addWidget(self._switch_row("normalize_audio", "音量均衡", "按 EBU R128 拉齐不同歌曲的响度"))
-        aa.addWidget(self._slider_row("audio_delay", "音频延迟", -50, 50,
-                                      int(round(float(self.settings.get("audio_delay", 0.0)) * 10)),
-                                      lambda v: f"{v / 10:+.1f} s", scale=10))
-        aa.addWidget(self._section_title("均衡器  EQUALIZER"))
-        self.eq_summary = QLabel("")
-        self.eq_summary.setFont(font(11, 500))
-        self.eq_summary.setWordWrap(True)
-        self.eq_summary.setStyleSheet(f"color: {theme.TEXT_2}; background: transparent;")
-        aa.addWidget(self.eq_summary)
-        eq_open = PillButton("打开五段均衡器", icon="sliders", kind="surface", height=34,
-                             parent=self.container, font_size=12, padding=12,
-                             tooltip="切换到均衡器页，调节 60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz")
-        eq_open.clicked.connect(lambda: self._select_tab_by_key("equalizer"))
-        aa.addWidget(eq_open, 0, Qt.AlignmentFlag.AlignLeft)
-        aa.addWidget(self._hint("音量均衡与音频延迟会实时作用于当前播放；均衡器与单声道合并可在对应页签中调整。"))
-        aa.addStretch(1)
-        self._tab_stack.addWidget(self._scroll_wrap(audio_adj))
+        a.addWidget(self._section_title("响度与延迟"))
+        a.addWidget(self._switch_row("normalize_audio", "音量均衡", "EBU R128 响度均衡", 92))
+        a.addWidget(self._slider_row("audio_delay", "音频延迟", -50, 50,
+                                     int(round(float(self.settings.get("audio_delay", 0.0)) * 10)),
+                                     lambda v: f"{v / 10:+.1f} s", scale=10, label_width=92))
 
-        # ==================== 3) 均衡器 ====================
-        eq_page, eq_lay = self._page(10)
-        eq_lay.addWidget(self._section_banner("均衡器", "五段均衡 · 范围 −12 dB ~ +12 dB · 实时生效", "sliders"))
-        eq_lay.addWidget(self._switch_row("eq_enabled", "启用均衡器", "开启后按五段频段增益处理音频"))
+        a.addWidget(self._section_title("五段均衡器 · 默认开启"))
         self.eq = EqualizerWidget(self.settings.get("eq_bands"), self.container)
-        self.eq.setFixedHeight(150)
+        self.eq.setFixedHeight(132)
         self.eq.bandsChanged.connect(self._on_eq_bands_changed)
-        eq_lay.addWidget(self.eq)
-        reset_eq_row = QHBoxLayout()
-        reset_eq_row.addStretch(1)
-        reset_eq_link = LinkButton("恢复均衡器默认值", color=theme.MUTED, font_size=11)
-        reset_eq_link.clicked.connect(self._reset_eq)
-        reset_eq_row.addWidget(reset_eq_link)
-        eq_lay.addLayout(reset_eq_row)
-        eq_lay.addStretch(1)
-        self._tab_stack.addWidget(self._scroll_wrap(eq_page))
+        a.addWidget(self.eq)
+        a.addWidget(self._hint("60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz；0 dB 时保持原声，调整频段后实时生效。"))
+        a.addWidget(self._reset_button("重置音频设置", self._reset_audio_all))
+        a.addStretch(1)
+        self._audio_scroll = self._scroll_wrap(audio_page)
+        self._tab_stack.addWidget(self._audio_scroll)
 
-        # ==================== 4) 视频调节（仅视频模式） ====================
         if not self.is_audio_mode:
-            video_page, v = self._page(10)
-            v.addWidget(self._section_banner("视频调节", "画面比例 · 视频轨道 · 硬件解码 · HDR / 杜比视界 · 画面亮度与色彩", "film"))
+            # 画面（视频调节全部内容合并）
+            video_page, v = self._page(8)
+            v.addWidget(self._section_title("画面与轨道"))
             self.aspect_combo = self._combo([("原始比例（默认）", "original"), ("16:9 宽屏", "16:9"), ("16:10", "16:10"),
                                              ("4:3 经典", "4:3"), ("21:9 电影宽银幕", "21:9"), ("2.35:1 影院宽银幕", "2.35:1"),
                                              ("1:1 方形", "1:1"), ("9:16 竖屏", "9:16")])
@@ -673,28 +698,27 @@ class AdjustPopup(ModalDialog):
             self.aspect_combo.currentIndexChanged.connect(
                 lambda _i: self._emit_setting("aspect", self.aspect_combo.currentData() or "original"))
             self._combos["aspect"] = self.aspect_combo
-            v.addWidget(self._combo_row("画面比例", self.aspect_combo))
-            v.addWidget(self._hint("按需要拉伸 / 约束画面显示比例；默认「原始比例」不改变片源宽高比。"))
+            v.addWidget(self._combo_row("画面比例", self.aspect_combo, 74))
             self.video_track_combo = self._combo()
             self.video_track_combo.currentIndexChanged.connect(self._on_video_track_changed)
-            v.addWidget(self._combo_row("视频轨道", self.video_track_combo))
+            v.addWidget(self._combo_row("视频轨道", self.video_track_combo, 74))
+
+            v.addWidget(self._section_title("解码与渲染"))
             hw_items = [("自动（安全）", "auto-safe"), ("自动（全部）", "auto"), ("D3D11VA", "d3d11va"),
                         ("DXVA2", "dxva2"), ("NVIDIA NVDEC", "cuda"), ("Intel QSV", "qsv"),
                         ("无硬件加速（软解）", "no")]
             self.hwdec_combo = self._combo(hw_items)
-            cur_hw = str(self.settings.get("hwdec", "auto-safe"))
-            idx = self.hwdec_combo.findData(cur_hw)
+            idx = self.hwdec_combo.findData(str(self.settings.get("hwdec", "auto-safe")))
             if idx >= 0:
                 self.hwdec_combo.setCurrentIndex(idx)
             self.hwdec_combo.currentIndexChanged.connect(
                 lambda _i: self._emit_setting("hwdec", self.hwdec_combo.currentData()))
             self._combos["hwdec"] = self.hwdec_combo
-            v.addWidget(self._combo_row("硬件解码", self.hwdec_combo))
-            v.addWidget(self._hint("硬件解码由 FFmpeg / D3D11VA 等完成；修改后对下一次打开或重新解码生效。"))
-            v.addWidget(self._switch_row("deinterlace", "去隔行", "适合 DVD / 广电 TS 等隔行片源"))
-            v.addWidget(self._switch_row("deband", "去色带", "减少暗部渐变中的色彩断层"))
-            v.addWidget(self._switch_row("motion_smooth", "运动平滑", "插帧平滑，适合 24 / 30 帧低帧率片源"))
-            v.addWidget(self._switch_row("dv_mode", "HDR / 杜比视界色调映射", "把 HDR10 / 杜比视界映射到屏幕色彩空间"))
+            v.addWidget(self._combo_row("硬件解码", self.hwdec_combo, 74))
+            v.addWidget(self._switch_row("deinterlace", "去隔行", "隔行片源", 74))
+            v.addWidget(self._switch_row("deband", "去色带", "减少暗部色彩断层", 74))
+            v.addWidget(self._switch_row("motion_smooth", "运动平滑", "插帧平滑低帧率片源", 74))
+            v.addWidget(self._switch_row("dv_mode", "HDR / 杜比视界", "色调映射到屏幕色彩空间", 74))
             tone_items = [("BT.2390（推荐）", "bt.2390"), ("Spline", "spline"), ("Hable", "hable"),
                           ("Mobius", "mobius"), ("Reinhard", "reinhard"), ("BT.2446a", "bt.2446a"),
                           ("Clip（直接裁切）", "clip"), ("Auto", "auto")]
@@ -705,50 +729,48 @@ class AdjustPopup(ModalDialog):
             self.tone_combo.currentIndexChanged.connect(
                 lambda _i: self._emit_setting("tone_mapping", self.tone_combo.currentData()))
             self._combos["tone_mapping"] = self.tone_combo
-            v.addWidget(self._combo_row("色调映射", self.tone_combo))
-            v.addWidget(self._section_title("画面亮度与色彩  VIDEO ADJUST"))
+            v.addWidget(self._combo_row("色调映射", self.tone_combo, 74))
+
+            v.addWidget(self._section_title("画面亮度与色彩"))
             for key, label in (("brightness", "亮度"), ("contrast", "对比度"), ("saturation", "饱和度"), ("gamma", "伽马")):
                 v.addWidget(self._slider_row(key, label, -100, 100, int(self.settings.get(key, 0) or 0),
-                                             lambda x: f"{x:+d}" if x else "0"))
-            reset_row = QHBoxLayout()
-            reset_row.addStretch(1)
-            reset_link = LinkButton("恢复默认画面参数", color=theme.MUTED, font_size=11)
-            reset_link.clicked.connect(self._reset_video_adjust)
-            reset_row.addWidget(reset_link)
-            v.addLayout(reset_row)
+                                             lambda x: f"{x:+d}" if x else "0", label_width=74))
+            v.addWidget(self._reset_button("重置画面设置", self._reset_video_all))
             v.addStretch(1)
-            self._tab_stack.addWidget(self._scroll_wrap(video_page))
+            self._video_scroll = self._scroll_wrap(video_page)
+            self._tab_stack.addWidget(self._video_scroll)
 
-        # ==================== 5) 字幕（仅视频模式：含播放模式） ====================
-        if not self.is_audio_mode:
-            sub_page, s = self._page(10)
-            s.addWidget(self._section_banner("字幕", "字幕轨道 · 自动加载 · 字号 / 延迟 / 位置 / 描边 / 字体", "subtitles"))
+            # 字幕（字幕样式与字幕重置同页）
+            sub_page, s = self._page(8)
+            s.addWidget(self._section_title("字幕轨道"))
             self.sub_track_combo = self._combo()
             self.sub_track_combo.currentIndexChanged.connect(self._on_sub_track_changed)
             self._combos["sub_track"] = self.sub_track_combo
-            s.addWidget(self._combo_row("字幕轨道", self.sub_track_combo))
+            s.addWidget(self._combo_row("字幕轨道", self.sub_track_combo, 74))
             btn_row = QHBoxLayout()
             btn_row.setSpacing(8)
-            load_btn = PillButton("加载字幕文件…", kind="surface", height=34, parent=self.container,
-                                  tooltip="选择 .srt / .ass / .ssa / .vtt 等字幕文件", font_size=12)
-            off_btn = PillButton("关闭字幕", kind="surface", height=34, parent=self.container,
-                                 tooltip="关闭当前字幕显示（V 键可重新打开/关闭）", font_size=12)
+            load_btn = PillButton("加载字幕…", icon="file_plus", kind="surface", height=32, parent=self.container,
+                                  tooltip="选择 .srt / .ass / .ssa / .vtt 等字幕文件", font_size=11, padding=9, icon_size=14)
+            off_btn = PillButton("关闭字幕", kind="surface", height=32, parent=self.container,
+                                 tooltip="关闭当前字幕显示（V 键可重新打开 / 关闭）", font_size=11, padding=9)
             load_btn.clicked.connect(lambda: self.actionRequested.emit("load_subtitle"))
             off_btn.clicked.connect(lambda: self.actionRequested.emit("close_subtitle"))
             btn_row.addWidget(load_btn)
             btn_row.addWidget(off_btn)
             btn_row.addStretch(1)
             s.addLayout(btn_row)
+
+            s.addWidget(self._section_title("字幕样式"))
             s.addWidget(self._slider_row("sub_size", "字幕字号", 24, 80, int(self.settings.get("sub_size", 44)),
-                                         lambda x: f"{x}px"))
+                                         lambda x: f"{x}px", label_width=74))
             s.addWidget(self._slider_row("sub_delay", "字幕延迟", -100, 100,
                                          int(round(float(self.settings.get("sub_delay", 0.0)) * 10)),
-                                         lambda x: f"{x / 10:+.1f} s", scale=10))
+                                         lambda x: f"{x / 10:+.1f} s", scale=10, label_width=74))
             s.addWidget(self._slider_row("sub_margin", "底部边距", 10, 160, int(self.settings.get("sub_margin", 48)),
-                                         lambda x: f"{x}px"))
+                                         lambda x: f"{x}px", label_width=74))
             s.addWidget(self._slider_row("sub_outline", "描边粗细", 0, 50,
                                          int(round(float(self.settings.get("sub_outline", 2.4)) * 10)),
-                                         lambda x: f"{x / 10:.1f}", scale=10))
+                                         lambda x: f"{x / 10:.1f}", scale=10, label_width=74))
             font_combo = self._combo([("微软雅黑", "Microsoft YaHei"), ("黑体", "SimHei"), ("宋体", "SimSun"),
                                       ("思源黑体 / Noto Sans CJK SC", "Noto Sans CJK SC"), ("Arial", "Arial")])
             idx = font_combo.findData(str(self.settings.get("sub_font", "Microsoft YaHei")))
@@ -759,7 +781,7 @@ class AdjustPopup(ModalDialog):
             font_combo.currentIndexChanged.connect(
                 lambda _i, cb=font_combo: self._emit_setting("sub_font", cb.currentData()))
             self._combos["sub_font"] = font_combo
-            s.addWidget(self._combo_row("字幕字体", font_combo))
+            s.addWidget(self._combo_row("字幕字体", font_combo, 74))
             color_combo = self._combo([("白色", "#FFFFFF"), ("亮黄", "#FFE066"), ("青色", "#7FE7FF"), ("浅粉", "#FFD1E8")])
             idx = color_combo.findData(str(self.settings.get("sub_color", "#FFFFFF")))
             if idx >= 0:
@@ -767,7 +789,7 @@ class AdjustPopup(ModalDialog):
             color_combo.currentIndexChanged.connect(
                 lambda _i, cb=color_combo: self._emit_setting("sub_color", cb.currentData()))
             self._combos["sub_color"] = color_combo
-            s.addWidget(self._combo_row("字幕颜色", color_combo))
+            s.addWidget(self._combo_row("字幕颜色", color_combo, 74))
             outline_combo = self._combo([("黑色", "#000000"), ("深灰", "#333333"), ("深蓝", "#0B1B3A")])
             idx = outline_combo.findData(str(self.settings.get("sub_outline_color", "#000000")))
             if idx >= 0:
@@ -775,113 +797,64 @@ class AdjustPopup(ModalDialog):
             outline_combo.currentIndexChanged.connect(
                 lambda _i, cb=outline_combo: self._emit_setting("sub_outline_color", cb.currentData()))
             self._combos["sub_outline_color"] = outline_combo
-            s.addWidget(self._combo_row("描边颜色", outline_combo))
-            s.addWidget(self._hint("打开视频时会自动加载同名字幕（.srt / .ass / .ssa / .vtt 等）及内嵌字幕；字幕外观调整会实时生效并保存。"))
-            s.addWidget(self._section_title("播放模式  PLAYBACK"))
-            play_sel = PlayModeSelector(self.settings.get("play_mode", "sequential"), self.container)
-            play_sel.modeChanged.connect(self._on_play_mode_changed)
-            self._play_selectors.append(play_sel)
-            s.addWidget(play_sel)
-            s.addWidget(self._hint("随机播放 / 单曲循环 / 顺序播放 / 列表循环；列表循环会在当前文件夹内一直循环。"))
+            s.addWidget(self._combo_row("描边颜色", outline_combo, 74))
+            s.addWidget(self._reset_button("重置字幕设置", self._reset_subtitle_all))
             s.addStretch(1)
-            self._tab_stack.addWidget(self._scroll_wrap(sub_page))
+            self._sub_scroll = self._scroll_wrap(sub_page)
+            self._tab_stack.addWidget(self._sub_scroll)
 
-        # ==================== 6) 字幕重置（初始化） ====================
-        if not self.is_audio_mode:
-            reset_page, rp = self._page(10)
-            rp.addWidget(self._section_banner("弹幕 / 字幕重置（初始化）", "恢复字幕、均衡器、音频调节与视频调节默认值", "refresh"))
-            self._build_reset_page(rp)
-            self._tab_stack.addWidget(self._scroll_wrap(reset_page))
-        else:
-            play_page, pp = self._page(12)
-            pp.addWidget(self._section_banner("播放模式", "随机播放 · 单曲循环 · 顺序播放 · 列表循环", "play_circle"))
-            play_sel = PlayModeSelector(self.settings.get("play_mode", "sequential"), self.container)
-            play_sel.modeChanged.connect(self._on_play_mode_changed)
-            self._play_selectors.append(play_sel)
-            pp.addWidget(play_sel)
-            pp.addWidget(self._hint("随机播放：在当前文件夹列表内随机选择下一项；单曲循环：反复播放当前文件；"
-                                    "顺序播放：按顺序播到末尾后停止；列表循环：在文件夹内一直循环播放。"))
-            pp.addStretch(1)
-            self._tab_stack.addWidget(self._scroll_wrap(play_page))
+        self.root.addWidget(self._tab_stack, 1)
 
-        self._tab_stack.setFixedHeight(542)
-        self.root.addWidget(self._tab_stack)
+    # ------------------------------------------------------------------ sizing / tabs
+    def _fit_to_current_page(self) -> None:
+        try:
+            self.root.activate()
+            idx = max(0, self._tab_stack.currentIndex())
+            area = self._tab_stack.widget(idx)
+            page = area.property("_inner_page") if area is not None else None
+            if page is not None:
+                page.adjustSize()
+                ph = page.sizeHint().height()
+            else:
+                ph = area.sizeHint().height() if area is not None else 300
+            max_content = 462 if not self.is_audio_mode else 500
+            ch = int(max(150, min(max_content, ph + 4)))
+            self._tab_stack.setFixedHeight(ch)
+            header_h = 34
+            tabs_h = 38 if not self.is_audio_mode else 0
+            total = 14 + header_h + 8 + tabs_h + ch + 14
+            if not self.is_audio_mode and tabs_h:
+                total += 4
+            self.setFixedHeight(min(int(total), 590))
+            self.setFixedWidth(432)
+            if self._fit_anchor is not None:
+                position_popup_above(self, self._fit_anchor, 10)
+        except Exception:
+            pass
 
-    def _build_reset_page(self, parent_layout: QVBoxLayout) -> None:
-        items = [
-            ("重置字幕设置（初始化）", "恢复字幕字号 44px、延迟 0.0s、底部边距 48px、描边 2.4、字体微软雅黑、白色字幕与自动加载。",
-             self._reset_subtitle_all, "subtitles"),
-            ("重置均衡器", "关闭均衡器，并把 60Hz / 230Hz / 910Hz / 3.6kHz / 14kHz 五个频段归零。",
-             self._reset_eq, "sliders"),
-            ("重置音频调节", "恢复自动输出设备、单声道关闭、音量均衡关闭、音量 100%、音频延迟 0.0s。",
-             self._reset_audio_all, "volume"),
-            ("重置视频调节", "恢复原始画面比例、自动硬解、HDR / 杜比视界开启、亮度 / 对比度 / 饱和度 / 伽马为 0。",
-             self._reset_video_all, "film"),
-            ("初始化全部快捷设置", "同时重置以上四项与播放模式（恢复为顺序播放）。",
-             self._reset_all_adjustments, "refresh"),
-        ]
-        for label, desc, handler, icon_name in items:
-            row = QHBoxLayout()
-            row.setSpacing(10)
-            btn = PillButton(label, icon=icon_name, kind="surface", height=36, parent=self.container,
-                             tooltip=desc, font_size=12, padding=10)
-            btn.clicked.connect(handler)
-            row.addWidget(btn, 0, Qt.AlignmentFlag.AlignTop)
-            lbl = QLabel(desc)
-            lbl.setFont(font(10, 400))
-            lbl.setWordWrap(True)
-            lbl.setStyleSheet(f"color: {theme.MUTED}; background: transparent;")
-            row.addWidget(lbl, 1)
-            parent_layout.addLayout(row)
-
-    # ------------------------------------------------------------------ tabs & interactions
     def _select_tab(self, idx: int) -> None:
         if idx < 0 or idx >= self._tab_stack.count():
             return
         self._tab_stack.setCurrentIndex(idx)
         for i, btn in enumerate(self._tab_buttons):
             btn.set_kind("primary" if i == idx else "ghost")
+        self._fit_to_current_page()
 
     def _select_tab_by_key(self, key: str) -> None:
         idx = self._tab_key_index.get(key)
         if idx is not None:
             self._select_tab(idx)
 
-    def _on_play_mode_changed(self, mode: str) -> None:
-        from ..playmode import normalize_play_mode
-        m = normalize_play_mode(mode)
-        for sel in self._play_selectors:
-            if sel.mode() != m:
-                sel.set_mode(m)
-        self._emit_setting("play_mode", m)
-
+    # ------------------------------------------------------------------ interactions / reset
     def _on_eq_bands_changed(self, vals: list[int]) -> None:
         self._emit_setting("eq_bands", list(vals))
-        self._refresh_eq_summary()
-
-    def _refresh_eq_summary(self) -> None:
-        try:
-            if not hasattr(self, "eq_summary"):
-                return
-            on = bool(self.settings.get("eq_enabled", False))
-            vals = self.settings.get("eq_bands") or [0, 0, 0, 0, 0]
-            val_txt = " / ".join(f"{int(v):+d}" if int(v) else "0" for v in vals) + " dB"
-            self.eq_summary.setText(("已开启" if on else "未开启") + f" · 五段增益：{val_txt}")
-        except Exception:
-            pass
 
     def _apply_local_value(self, key: str, value: Any) -> None:
-        """把重置后的默认值同步到弹层本地控件（不触发重复信号）。"""
         w = self._widgets.get(key)
         try:
             if w is not None:
                 if isinstance(w, ToggleSwitch):
-                    w.blockSignals(True)
-                    if hasattr(w, "set_silent"):
-                        w.set_silent(bool(value))
-                    else:
-                        w.setChecked(bool(value))
-                    w.blockSignals(False)
+                    w.set_silent(bool(value))
                 elif isinstance(w, tuple):
                     sl, lbl, fmt, scale = w
                     raw = int(round(float(value) * scale))
@@ -911,7 +884,6 @@ class AdjustPopup(ModalDialog):
             self.settings[k] = v
             self.settingChanged.emit(k, v)
             self._apply_local_value(k, v)
-        self._refresh_eq_summary()
 
     def _reset_subtitle_all(self) -> None:
         self._emit_defaults({
@@ -921,14 +893,10 @@ class AdjustPopup(ModalDialog):
         })
         self.actionRequested.emit("reload_subtitle")
 
-    def _reset_eq(self) -> None:
-        self._apply_local_value("eq_enabled", False)
-        self._emit_defaults({"eq_enabled": False, "eq_bands": [0, 0, 0, 0, 0]})
-
     def _reset_audio_all(self) -> None:
         self._emit_defaults({
             "audio_device": "auto", "mono_mix": False, "normalize_audio": False,
-            "volume": 100, "audio_delay": 0.0,
+            "audio_delay": 0.0, "eq_bands": [0, 0, 0, 0, 0],
         })
 
     def _reset_video_all(self) -> None:
@@ -938,19 +906,9 @@ class AdjustPopup(ModalDialog):
             "brightness": 0, "contrast": 0, "saturation": 0, "gamma": 0,
         })
 
-    def _reset_all_adjustments(self) -> None:
-        self._reset_subtitle_all()
-        self._reset_eq()
-        self._reset_audio_all()
-        self._reset_video_all()
-        for sel in self._play_selectors:
-            sel.set_mode("sequential")
-        self._emit_defaults({"play_mode": "sequential"})
-
     def _on_device_changed(self, _i: int) -> None:
-        if self._muted:
-            return
-        self._emit_setting("audio_device", self.device_combo.currentData() or "auto")
+        if not self._muted:
+            self._emit_setting("audio_device", self.device_combo.currentData() or "auto")
 
     def _on_audio_track_changed(self, _i: int) -> None:
         if not self._muted:
@@ -963,17 +921,6 @@ class AdjustPopup(ModalDialog):
     def _on_sub_track_changed(self, _i: int) -> None:
         if not self._muted:
             self.trackChangeRequested.emit("sub", self.sub_track_combo.currentData())
-
-    def _reset_video_adjust(self) -> None:
-        for key in ("brightness", "contrast", "saturation", "gamma"):
-            item = self._widgets.get(key)
-            if item:
-                sl, lbl, fmt, scale = item
-                sl.blockSignals(True)
-                sl.setValue(0)
-                sl.blockSignals(False)
-                lbl.setText(fmt(0))
-            self._emit_setting(key, 0)
 
     def refresh_devices(self, *_args) -> None:
         was = self._muted
@@ -989,7 +936,6 @@ class AdjustPopup(ModalDialog):
             self.device_combo.addItem(label, name)
         idx = self.device_combo.findData(current)
         if idx < 0:
-            # 记录里的设备已不存在：回落到自动
             self.device_combo.setCurrentIndex(0)
         else:
             self.device_combo.setCurrentIndex(idx)
@@ -999,7 +945,6 @@ class AdjustPopup(ModalDialog):
         was = self._muted
         self._muted = True
         try:
-            # 音轨
             cur_a = self.audio_track_combo.currentData()
             self.audio_track_combo.clear()
             self.audio_track_combo.addItem("自动（默认音轨）", "auto")
@@ -1014,7 +959,6 @@ class AdjustPopup(ModalDialog):
                 self.audio_track_combo.addItem(f"已选音轨 #{cur_a}", cur_a)
                 ia = self.audio_track_combo.count() - 1
             self.audio_track_combo.setCurrentIndex(max(0, ia))
-            # 视频轨道（仅视频模式弹层拥有）
             if hasattr(self, "video_track_combo"):
                 cur_v = self.video_track_combo.currentData()
                 self.video_track_combo.clear()
@@ -1029,7 +973,6 @@ class AdjustPopup(ModalDialog):
                     self.video_track_combo.addItem(f"已选视频轨 #{cur_v}", cur_v)
                     iv = self.video_track_combo.count() - 1
                 self.video_track_combo.setCurrentIndex(max(0, iv))
-            # 字幕轨道（仅视频模式弹层拥有）
             if hasattr(self, "sub_track_combo"):
                 cur_s: Any = self.controller.cached.get("sid")
                 self.sub_track_combo.clear()
@@ -1116,7 +1059,7 @@ class PlaylistRow(QWidget):
             p.fillPath(path, theme.qcolor(theme.ACCENT, 0.12))
             p.setPen(QPen(theme.qcolor(theme.ACCENT, 0.30), 1))
         elif self._hover:
-            p.fillPath(path, QColor(theme.HOVER))
+            p.fillPath(path, theme.qcolor(theme.HOVER))
             p.setPen(QPen(QColor(theme.BORDER_2), 1))
         else:
             p.fillPath(path, QColor(theme.SURFACE_SOFT))

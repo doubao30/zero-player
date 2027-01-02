@@ -1,0 +1,72 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: "Zero Player Source.zip download URL"
+        required: true
+        type: string
+      version:
+        description: "Version without v (e.g. 1.4.0)"
+        required: true
+        default: "1.4.0"
+        type: string
+      publish_release:
+        description: "Create GitHub Release after build & selftests pass"
+        required: true
+        default: true
+        type: boolean
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.repository == 'doubao30/zero-player'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout workflow
+        uses: actions/checkout@v4
+
+      - name: Resolve build inputs
+        shell: pwsh
+        run: |
+          $src = "${{ inputs.source_url }}"
+          if ([string]::IsNullOrWhiteSpace($src)) { $src = "https://aka.doubaocdn.com/s/YAdUr3BnKH" }
+          $ver = "${{ inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "1.4.0" }
+          $pub = "${{ inputs.publish_release }}"
+          if ("${{ github.event_name }}" -eq "push" -or [string]::IsNullOrWhiteSpace($pub)) { $pub = "true" }
+          "SOURCE_URL=$src" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "BUILD_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PUBLISH_RELEASE=$pub" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Fetch complete source snapshot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          Write-Host "Source URL: $env:SOURCE_URL"
+          Invoke-WebRequest -Uri "$env:SOURCE_URL" -OutFile source.zip -UseBasicParsing
+          if (Test-Path src) { Remove-Item -Recurse -Force src }
+          Expand-Archive -Path source.zip -DestinationPath src -Force
+          if (-not (Test-Path src/main.py)) { throw 'Source.zip missing main.py' }
+          Get-ChildItem src | Select-Object Name | Format-Table -AutoSize
+
+      - name: Setup Python 3.12 x64
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+
+      - name: Build, selftest, package and publish
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pwsh -NoProfile -File src/scripts/build_windows.ps1 -Version "$env:BUILD_VERSION" -Publish "$env:PUBLISH_RELEASE"
